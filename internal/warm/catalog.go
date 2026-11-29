@@ -120,7 +120,7 @@ func (c *Client) IDs(ctx context.Context, manifestURL string, limit int) ([]stri
 // Titles returns the entries every catalogue of the addon lists, in the order
 // the addon gives them, deduplicated by id and capped at limit. A catalogue
 // that declares skip is read page by page until the limit, an empty page, a
-// page with no new ids or maxCataloguePages. A catalogue that fails is skipped
+// page with no ids new to that catalogue, or maxCataloguePages. A catalogue that fails is skipped
 // rather than failing the batch: one broken catalogue should not cost the warm
 // run every other title.
 func (c *Client) Titles(ctx context.Context, manifestURL string, limit int) ([]Title, error) {
@@ -155,6 +155,7 @@ func (c *Client) Titles(ctx context.Context, manifestURL string, limit int) ([]T
 // declares skip.
 func (c *Client) readCatalogue(ctx context.Context, base string, cat catalogue, limit int, seen map[string]bool, out []Title) []Title {
 	skip := 0
+	own := make(map[string]bool)
 	for p := 0; p < maxCataloguePages && len(out) < limit; p++ {
 		url := fmt.Sprintf("%s/catalog/%s/%s.json", base, cat.Type, cat.ID)
 		if skip > 0 {
@@ -164,19 +165,25 @@ func (c *Client) readCatalogue(ctx context.Context, base string, cat catalogue, 
 		if err := c.get(ctx, url, &page); err != nil {
 			return out
 		}
-		added := 0
+		fresh := 0
 		for _, m := range page.Metas {
-			if m.ID == "" || seen[m.ID] {
+			if m.ID == "" {
+				continue
+			}
+			if !own[m.ID] {
+				own[m.ID] = true
+				fresh++
+			}
+			if seen[m.ID] {
 				continue
 			}
 			seen[m.ID] = true
 			out = append(out, m)
-			added++
 			if len(out) >= limit {
 				return out
 			}
 		}
-		if !cat.pages() || len(page.Metas) == 0 || added == 0 {
+		if !cat.pages() || len(page.Metas) == 0 || fresh == 0 {
 			return out
 		}
 		skip += len(page.Metas)

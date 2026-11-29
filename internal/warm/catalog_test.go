@@ -216,6 +216,42 @@ func TestAnAddonThatIgnoresSkipStopsPaging(t *testing.T) {
 	}
 }
 
+func TestAPageOverlappingAnotherCatalogueKeepsPaging(t *testing.T) {
+	s := addon(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/manifest.json":
+			_, _ = w.Write([]byte(`{"catalogs":[{"type":"movie","id":"a"},{"type":"movie","id":"b","extra":[{"name":"skip"}]}]}`))
+		case "/catalog/movie/a.json":
+			_, _ = w.Write([]byte(`{"metas":[{"id":"tt1"},{"id":"tt2"}]}`))
+		case "/catalog/movie/b.json":
+			_, _ = w.Write([]byte(`{"metas":[{"id":"tt3"}]}`))
+		case "/catalog/movie/b/skip=1.json":
+			_, _ = w.Write([]byte(`{"metas":[{"id":"tt1"},{"id":"tt2"}]}`))
+		case "/catalog/movie/b/skip=3.json":
+			_, _ = w.Write([]byte(`{"metas":[{"id":"tt4"}]}`))
+		case "/catalog/movie/b/skip=4.json":
+			_, _ = w.Write([]byte(`{"metas":[]}`))
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+
+	ids, err := (&Client{}).IDs(context.Background(), s.URL+"/manifest.json", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"tt1", "tt2", "tt3", "tt4"}
+	if len(ids) != len(want) {
+		t.Fatalf("got %v, want %v", ids, want)
+	}
+	for i := range want {
+		if ids[i] != want[i] {
+			t.Errorf("position %d: got %q, want %q", i, ids[i], want[i])
+		}
+	}
+}
+
 func TestPagingIsBoundedPerCatalogue(t *testing.T) {
 	requests := 0
 	s := addon(t, func(w http.ResponseWriter, r *http.Request) {
