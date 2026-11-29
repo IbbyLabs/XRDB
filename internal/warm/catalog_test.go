@@ -2,6 +2,7 @@ package warm
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -115,6 +116,122 @@ func TestBaseOfAcceptsEitherForm(t *testing.T) {
 		if got := baseOf(in); got != "https://x.dev" {
 			t.Errorf("baseOf(%q) = %q", in, got)
 		}
+	}
+}
+
+func TestACatalogueThatDeclaresSkipIsPaged(t *testing.T) {
+	s := addon(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/manifest.json":
+			_, _ = w.Write([]byte(`{"catalogs":[{"type":"movie","id":"top","extra":[{"name":"skip"}]},{"type":"series","id":"old","extraSupported":["skip"]}]}`))
+		case "/catalog/movie/top.json":
+			_, _ = w.Write([]byte(`{"metas":[{"id":"tt1"},{"id":"tt2"}]}`))
+		case "/catalog/movie/top/skip=2.json":
+			_, _ = w.Write([]byte(`{"metas":[{"id":"tt3"},{"id":"tt4"}]}`))
+		case "/catalog/movie/top/skip=4.json":
+			_, _ = w.Write([]byte(`{"metas":[]}`))
+		case "/catalog/series/old.json":
+			_, _ = w.Write([]byte(`{"metas":[{"id":"tt5"}]}`))
+		case "/catalog/series/old/skip=1.json":
+			_, _ = w.Write([]byte(`{"metas":[{"id":"tt6"}]}`))
+		case "/catalog/series/old/skip=2.json":
+			_, _ = w.Write([]byte(`{"metas":[]}`))
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+
+	ids, err := (&Client{}).IDs(context.Background(), s.URL+"/manifest.json", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"tt1", "tt2", "tt3", "tt4", "tt5", "tt6"}
+	if len(ids) != len(want) {
+		t.Fatalf("got %v, want %v", ids, want)
+	}
+	for i := range want {
+		if ids[i] != want[i] {
+			t.Errorf("position %d: got %q, want %q", i, ids[i], want[i])
+		}
+	}
+}
+
+func TestPagingStopsAtTheLimit(t *testing.T) {
+	requests := 0
+	s := addon(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/manifest.json" {
+			_, _ = w.Write([]byte(`{"catalogs":[{"type":"movie","id":"top","extra":[{"name":"skip"}]}]}`))
+			return
+		}
+		requests++
+		_, _ = fmt.Fprintf(w, `{"metas":[{"id":"tt%da"},{"id":"tt%db"}]}`, requests, requests)
+	})
+
+	ids, err := (&Client{}).IDs(context.Background(), s.URL+"/manifest.json", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 5 || requests != 3 {
+		t.Errorf("got %d ids over %d pages, want 5 over 3", len(ids), requests)
+	}
+}
+
+func TestACatalogueWithoutSkipIsReadOnce(t *testing.T) {
+	requests := 0
+	s := addon(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/manifest.json" {
+			_, _ = w.Write([]byte(`{"catalogs":[{"type":"movie","id":"top"}]}`))
+			return
+		}
+		requests++
+		_, _ = w.Write([]byte(`{"metas":[{"id":"tt1"},{"id":"tt2"}]}`))
+	})
+
+	if _, err := (&Client{}).IDs(context.Background(), s.URL+"/manifest.json", 100); err != nil {
+		t.Fatal(err)
+	}
+	if requests != 1 {
+		t.Errorf("read %d pages, want 1", requests)
+	}
+}
+
+func TestAnAddonThatIgnoresSkipStopsPaging(t *testing.T) {
+	requests := 0
+	s := addon(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/manifest.json" {
+			_, _ = w.Write([]byte(`{"catalogs":[{"type":"movie","id":"top","extra":[{"name":"skip"}]}]}`))
+			return
+		}
+		requests++
+		_, _ = w.Write([]byte(`{"metas":[{"id":"tt1"},{"id":"tt2"}]}`))
+	})
+
+	ids, err := (&Client{}).IDs(context.Background(), s.URL+"/manifest.json", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 2 || requests != 2 {
+		t.Errorf("got %v over %d pages, want 2 ids over 2", ids, requests)
+	}
+}
+
+func TestPagingIsBoundedPerCatalogue(t *testing.T) {
+	requests := 0
+	s := addon(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/manifest.json" {
+			_, _ = w.Write([]byte(`{"catalogs":[{"type":"movie","id":"top","extra":[{"name":"skip"}]}]}`))
+			return
+		}
+		requests++
+		_, _ = fmt.Fprintf(w, `{"metas":[{"id":"tt%d"}]}`, requests)
+	})
+
+	if _, err := (&Client{}).IDs(context.Background(), s.URL+"/manifest.json", 10000); err != nil {
+		t.Fatal(err)
+	}
+	if requests != maxCataloguePages {
+		t.Errorf("read %d pages, want %d", requests, maxCataloguePages)
 	}
 }
 

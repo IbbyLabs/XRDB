@@ -15,13 +15,37 @@ import (
 // trusted source, and an unbounded read is a memory hole.
 const maxBodyBytes = 4 << 20
 
+// maxCataloguePages bounds how many pages one catalogue is read for.
+const maxCataloguePages = 50
+
 // manifest is the part of a Stremio addon manifest this needs: what catalogues
 // it serves.
 type manifest struct {
-	Catalogs []struct {
-		Type string `json:"type"`
-		ID   string `json:"id"`
-	} `json:"catalogs"`
+	Catalogs []catalogue `json:"catalogs"`
+}
+
+type catalogue struct {
+	Type  string `json:"type"`
+	ID    string `json:"id"`
+	Extra []struct {
+		Name string `json:"name"`
+	} `json:"extra"`
+	ExtraSupported []string `json:"extraSupported"`
+}
+
+// pages reports whether the catalogue declares the skip extra.
+func (c catalogue) pages() bool {
+	for _, e := range c.Extra {
+		if e.Name == "skip" {
+			return true
+		}
+	}
+	for _, name := range c.ExtraSupported {
+		if name == "skip" {
+			return true
+		}
+	}
+	return false
 }
 
 type catalogPage struct {
@@ -95,8 +119,10 @@ func (c *Client) IDs(ctx context.Context, manifestURL string, limit int) ([]stri
 
 // Titles returns the entries every catalogue of the addon lists, in the order
 // the addon gives them, deduplicated by id and capped at limit. A catalogue
-// that fails is skipped rather than failing the batch: one broken catalogue
-// should not cost the warm run every other title.
+// that declares skip is read page by page until the limit, an empty page, a
+// page with no new ids or maxCataloguePages. A catalogue that fails is skipped
+// rather than failing the batch: one broken catalogue should not cost the warm
+// run every other title.
 func (c *Client) Titles(ctx context.Context, manifestURL string, limit int) ([]Title, error) {
 	if limit <= 0 {
 		return nil, nil
@@ -120,21 +146,40 @@ func (c *Client) Titles(ctx context.Context, manifestURL string, limit int) ([]T
 		if cat.Type == "" || cat.ID == "" {
 			continue
 		}
-		var page catalogPage
+		out = c.readCatalogue(ctx, base, cat, limit, seen, out)
+	}
+	return out, nil
+}
+
+// readCatalogue appends the catalogue's new titles to out, paging when it
+// declares skip.
+func (c *Client) readCatalogue(ctx context.Context, base string, cat catalogue, limit int, seen map[string]bool, out []Title) []Title {
+	skip := 0
+	for p := 0; p < maxCataloguePages && len(out) < limit; p++ {
 		url := fmt.Sprintf("%s/catalog/%s/%s.json", base, cat.Type, cat.ID)
-		if err := c.get(ctx, url, &page); err != nil {
-			continue
+		if skip > 0 {
+			url = fmt.Sprintf("%s/catalog/%s/%s/skip=%d.json", base, cat.Type, cat.ID, skip)
 		}
+		var page catalogPage
+		if err := c.get(ctx, url, &page); err != nil {
+			return out
+		}
+		added := 0
 		for _, m := range page.Metas {
 			if m.ID == "" || seen[m.ID] {
 				continue
 			}
 			seen[m.ID] = true
 			out = append(out, m)
+			added++
 			if len(out) >= limit {
-				break
+				return out
 			}
 		}
+		if !cat.pages() || len(page.Metas) == 0 || added == 0 {
+			return out
+		}
+		skip += len(page.Metas)
 	}
-	return out, nil
+	return out
 }
