@@ -2,6 +2,15 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.153.1](https://github.com/IbbyLabs/XRDB/compare/v3.153.0...v3.153.1) (2026-11-29)
+
+
+### Fixed
+
+* **warm:** page through catalogues that declare skip ([a06311f](https://github.com/IbbyLabs/XRDB/commit/a06311f6673b6e138d29b1e35131fae2b8c1537b))
+* **warm:** stop paging on a page with no ids new to its catalogue ([e63798d](https://github.com/IbbyLabs/XRDB/commit/e63798d8845c6cca77939f460ddd5af246c9656f))
+* **web:** name Ibby as the Discord contact on privacy (FR-222) ([9838cc6](https://github.com/IbbyLabs/XRDB/commit/9838cc602ab217f42e0a21a4932333c0e42478d1))
+
 ## [3.153.0](https://github.com/IbbyLabs/XRDB/compare/v3.152.0...v3.153.0) (2026-11-28)
 
 
