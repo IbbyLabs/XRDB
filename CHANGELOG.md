@@ -2,6 +2,13 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.154.0](https://github.com/IbbyLabs/XRDB/compare/v3.153.1...v3.154.0) (2026-12-01)
+
+
+### Added
+
+* **render:** cap each bulk caller at a share of the render slots ([2cc0f5a](https://github.com/IbbyLabs/XRDB/commit/2cc0f5a315e756ee3367543b9a57e7875b241b18))
+
 ## [3.153.1](https://github.com/IbbyLabs/XRDB/compare/v3.153.0...v3.153.1) (2026-11-29)
 
 
