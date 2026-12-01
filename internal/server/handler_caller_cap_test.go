@@ -488,6 +488,10 @@ func TestACapRefusalNamesTheSurface(t *testing.T) {
 // Posters that spend a caller's allowance leave its thumbnails alone: a season
 // page opened right after a catalogue row still gets its episode stills.
 func TestPostersDoNotSpendTheThumbnailAllowance(t *testing.T) {
+	// A frozen clock stops the allowance refilling while the requests run.
+	frozen := time.Date(2026, 12, 1, 4, 0, 0, 0, time.UTC)
+	callerClock = func() time.Time { return frozen }
+	t.Cleanup(func() { callerClock = time.Now })
 	h, p := capHandler(t, 2)
 	get := func(path string) int {
 		rr := httptest.NewRecorder()

@@ -41,6 +41,9 @@ type callerBucket struct {
 
 // newCallerLimiter returns a limiter allowing perMinute renders per key, or nil
 // when perMinute is zero or less, which disables the cap.
+// callerClock is the time source new caller limiters read.
+var callerClock = time.Now
+
 func newCallerLimiter(perMinute int) *callerLimiter {
 	if perMinute <= 0 {
 		return nil
@@ -61,7 +64,7 @@ func newCallerLimiterWithBurst(perMinute, burst int) *callerLimiter {
 		perMinute: float64(perMinute),
 		burst:     float64(burst),
 		idle:      5 * time.Minute,
-		now:       time.Now,
+		now:       callerClock,
 		buckets:   make(map[string]*callerBucket),
 	}
 }
