@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"log/slog"
 	"sync/atomic"
 	"time"
 
@@ -27,6 +28,9 @@ type concurrencyLimiter struct {
 	held atomic.Int64
 	// heavyJoin admits one heavy render's phase-two join to the queue at a time.
 	heavyJoin chan struct{}
+	// share holds one bulk caller key to part of the budget.
+	// Nil leaves bulk callers uncapped.
+	share *bulkShare
 }
 
 // bulkPollInterval is how often a bulk caller re-checks for a free slot.
@@ -232,6 +236,61 @@ func (l *concurrencyLimiter) acquireHeavy(ctx context.Context, first, total time
 		case <-ticker.C:
 		}
 	}
+}
+
+// setBulkShare holds each bulk caller key to percent of the budget. 100 or more, or 0 or less, turns it off.
+func (l *concurrencyLimiter) setBulkShare(percent int, logger *slog.Logger) {
+	if l == nil {
+		return
+	}
+	l.share = newBulkShare(l.capacity, percent, logger)
+}
+
+// acquireBulkFor is acquireBulk for a caller identified by key. Past its share
+// it waits for its own renders to finish, within the same bound as acquireBulk. An empty key, or a
+// limiter with no share set, behaves exactly as acquireBulk. The caller must
+// free a slot taken here with releaseFor and the same key.
+func (l *concurrencyLimiter) acquireBulkFor(ctx context.Context, wait time.Duration, w int64, key string) bool {
+	if l == nil {
+		return true
+	}
+	if l.share == nil || key == "" {
+		return l.acquireBulk(ctx, wait, w)
+	}
+	weight := l.weight(w)
+	waitCtx := ctx
+	if wait > 0 {
+		var cancel context.CancelFunc
+		waitCtx, cancel = context.WithTimeout(ctx, wait)
+		defer cancel()
+	}
+	l.share.join(key)
+	defer l.share.leave(key)
+
+	ticker := time.NewTicker(bulkPollInterval)
+	defer ticker.Stop()
+	for {
+		if l.share.tryTake(l, key, weight) {
+			return true
+		}
+		select {
+		case <-waitCtx.Done():
+			return false
+		case <-ticker.C:
+		}
+	}
+}
+
+// releaseFor frees a slot taken by acquireBulkFor with the same key. An empty
+// key is release.
+func (l *concurrencyLimiter) releaseFor(key string, w int64) {
+	if l == nil {
+		return
+	}
+	if l.share != nil && key != "" {
+		l.share.give(key, l.weight(w))
+	}
+	l.release(w)
 }
 
 // release frees a slot previously taken by a successful acquire. It is a no-op

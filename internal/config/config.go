@@ -250,6 +250,9 @@ type Config struct {
 	// Nobody is watching a sweep, so it waits rather than being turned away, and
 	// it stands aside while interactive requests are queued.
 	RenderQueueWaitBulk time.Duration
+	// RenderBulkConfigSharePercent is the most of the render budget one bulk
+	// caller key may hold at a time. 100 turns the cap off.
+	RenderBulkConfigSharePercent int
 	// RenderQueueWaitHeavy is the total wait for a 4K poster or backdrop someone
 	// is looking at; past RenderQueueWait it polls rather than holding the queue.
 	RenderQueueWaitHeavy time.Duration
@@ -639,6 +642,13 @@ func Load() Config {
 		}
 	}
 
+	renderBulkConfigSharePercent := 25
+	if raw := os.Getenv("XRDB_RENDER_BULK_CONFIG_SHARE_PERCENT"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 1 && n <= 100 {
+			renderBulkConfigSharePercent = n
+		}
+	}
+
 	renderQueueWait := 8 * time.Second
 	if raw := os.Getenv("XRDB_RENDER_QUEUE_WAIT_SECONDS"); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
@@ -759,6 +769,9 @@ func Load() Config {
 		RenderConcurrency:     renderConcurrency,
 		RenderQueueWait:       renderQueueWait,
 		RenderQueueWaitBulk:   renderQueueWaitBulk,
+
+		RenderBulkConfigSharePercent: renderBulkConfigSharePercent,
+
 		RenderQueueWaitHeavy:  renderQueueWaitHeavy,
 		RenderCapPerMinute:    renderCapPerMinute,
 		SharedProfileAliases:  sharedProfileAliases,

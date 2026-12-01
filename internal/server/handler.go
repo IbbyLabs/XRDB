@@ -89,6 +89,7 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 	// The budget is in weight units and a normal poster costs weightUnit of
 	// them, so RenderConcurrency keeps meaning how many of those run at once.
 	renderLimiter := newConcurrencyLimiter(cfg.RenderConcurrency * weightUnit)
+	renderLimiter.setBulkShare(cfg.RenderBulkConfigSharePercent, logger)
 	// Refuses at the door rather than after the queue: a request turned away by
 	// the concurrency limiter has already waited the full queue window for its
 	// refusal, which is a worse answer than the same refusal given at once.
@@ -472,10 +473,18 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 			// message alone cannot tell them apart.
 			queueTier := "normal"
 			polled := false
+			// The key a bulk render's fair share is counted against: the
+			// canonical profile, else the caller's address, as the per-caller
+			// cap keys it. Empty for anything not bulk.
+			bulkKey := ""
 			switch {
 			case provider.TreatedAsBulk(provider.CallerClassFrom(r.Context())):
 				queueTier = "bulk"
-				admitted = renderLimiter.acquireBulk(r.Context(), cfg.RenderQueueWaitBulk, weight)
+				bulkKey = capProfileKey
+				if bulkKey == "" {
+					bulkKey = "ip:" + capAddressKey(clientIP(r, trust))
+				}
+				admitted = renderLimiter.acquireBulkFor(r.Context(), cfg.RenderQueueWaitBulk, weight, bulkKey)
 			case weight >= heavyWeight && cfg.RenderQueueWaitHeavy > cfg.RenderQueueWait && cfg.RenderQueueWait > 0:
 				queueTier = "heavy"
 				admitted, polled = renderLimiter.acquireHeavy(r.Context(), cfg.RenderQueueWait, cfg.RenderQueueWaitHeavy, weight)
@@ -514,7 +523,10 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 					"held_weight", heldWeight, "budget", budget,
 					// Both classes reach this line, so unlike on the cap refusal
 					// this one varies and can be read (FR-196).
-					"caller_class", provider.CallerClassFrom(r.Context()).String())
+					"caller_class", provider.CallerClassFrom(r.Context()).String(),
+					// The fair-share key a bulk render was counted against;
+					// empty for an interactive one.
+					"bulk_key", truncateLogged(bulkKey, 64))
 				w.Header().Set("Retry-After", "5")
 				w.Header().Set("Cache-Control", "no-store")
 				http.Error(w, "busy: too many renders queued", http.StatusServiceUnavailable)
@@ -613,7 +625,7 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 			}
 			// Free the slot before writing to the client so a slow consumer
 			// doesn't hold a render slot for the duration of the download.
-			renderLimiter.release(weight)
+			renderLimiter.releaseFor(bulkKey, weight)
 		}
 		if contentType == "" {
 			// Cache entries carry no format marker, and an entry written by an

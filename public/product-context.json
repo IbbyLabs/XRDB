@@ -209,6 +209,7 @@
         "XRDB_HELD_OUT_CACHE_TTL_HOURS (default 3)",
         "XRDB_QUEUE_HELD_CACHE_TTL_MINUTES (default 15)",
         "XRDB_RENDER_CAP_PER_MINUTE (default 30)",
+        "XRDB_RENDER_BULK_CONFIG_SHARE_PERCENT (default 25)",
         "XRDB_RENDER_QUEUE_WAIT_HEAVY_SECONDS (default 14)",
         "XRDB_SHARED_PROFILE_ALIASES (default aios,cimofam)",
         "XRDB_DEFAULT_PROFILE (unset by default)",
