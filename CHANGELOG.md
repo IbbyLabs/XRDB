@@ -2,6 +2,13 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.154.1](https://github.com/IbbyLabs/XRDB/compare/v3.154.0...v3.154.1) (2026-12-02)
+
+
+### Performance
+
+* **render:** resample with a fixed-point Catmull-Rom kernel ([b1d6f64](https://github.com/IbbyLabs/XRDB/commit/b1d6f64de55789284374ad6b8656c08af54edc5a))
+
 ## [3.154.0](https://github.com/IbbyLabs/XRDB/compare/v3.153.1...v3.154.0) (2026-12-01)
 
 
