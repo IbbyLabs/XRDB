@@ -844,5 +844,10 @@ func effectiveTTL(result *compose.Result, ttls *ttlStore, surface string) time.D
 			min = capTTL
 		}
 	}
+	if result.StaleRatings {
+		if capTTL := ttls.degradedTTL(); capTTL > 0 && (min == 0 || capTTL < min) {
+			min = capTTL
+		}
+	}
 	return min
 }

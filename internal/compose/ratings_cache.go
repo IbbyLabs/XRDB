@@ -375,6 +375,37 @@ func (c *ratingsCache) peek(key string) (*provider.MediaMeta, time.Duration, boo
 	return e.Meta, time.Since(e.ExpiresAt.Add(-term)), true
 }
 
+// ratingsStaleServeMax is how long past its term a remembered rating may still
+// be served while its source is held out.
+const ratingsStaleServeMax = 30 * 24 * time.Hour
+
+// staleServable reports whether e is an expired rating still inside
+// ratingsStaleServeMax. Absences are never served stale.
+func staleServable(e ratingsEntry, now time.Time) bool {
+	return e.Meta != nil && len(e.Meta.Ratings) > 0 &&
+		!now.Before(e.ExpiresAt) && now.Sub(e.ExpiresAt) < ratingsStaleServeMax
+}
+
+// peekStale returns an expired remembered rating for a hold-out that found no
+// live one: its age since it was stored, and how long ago it expired.
+func (c *ratingsCache) peekStale(key string) (*provider.MediaMeta, time.Duration, time.Duration, bool) {
+	if c == nil {
+		return nil, 0, 0, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.entries[key]
+	now := time.Now()
+	if !ok || !staleServable(e, now) || !c.trusted(key, e) {
+		return nil, 0, 0, false
+	}
+	term := e.TTL
+	if term <= 0 {
+		term = c.ttl
+	}
+	return e.Meta, now.Sub(e.ExpiresAt.Add(-term)), now.Sub(e.ExpiresAt), true
+}
+
 // do returns the remembered answer for key, or runs fetch to produce one.
 // Only successful answers carrying ratings are remembered: a failure is the
 // case the health tracker's fallback exists for, and caching an empty answer
@@ -730,15 +761,16 @@ func (c *ratingsCache) Len() int {
 	return len(c.entries)
 }
 
-// evictLocked makes room at the cap. Expired entries go first; if that is not
-// enough, the entries closest to expiry go next. Dropping the whole map instead
-// meant crossing the cap refetched every title still in use, in one burst,
-// against sources that meter by the request.
+// evictLocked makes room at the cap. Expired entries that cannot be served stale
+// go first; if that is not enough, the entries closest to expiry go next, which
+// takes stale ones before live ones. Dropping the whole map instead meant
+// crossing the cap refetched every title still in use, in one burst, against
+// sources that meter by the request.
 func (c *ratingsCache) evictLocked() {
 	now := time.Now()
 	before := len(c.entries)
 	for k, e := range c.entries {
-		if now.After(e.ExpiresAt) {
+		if now.After(e.ExpiresAt) && !staleServable(e, now) {
 			delete(c.entries, k)
 		}
 	}
@@ -761,13 +793,20 @@ func (c *ratingsCache) evictLocked() {
 	// Absences low on the hold ladder are nearest expiry and evicted first.
 	//
 	// A tenth at a time, so the cap is not hit again on the very next write.
-	live := len(all)/10 + 1
-	for i := 0; i < live; i++ {
+	drop := len(all)/10 + 1
+	stale := 0
+	for i := 0; i < drop; i++ {
+		if now.After(all[i].at) {
+			stale++
+		}
 		delete(c.entries, all[i].key)
 	}
+	live := drop - stale
+	c.usage.EvictedExpired += stale
 	c.usage.EvictedLive += live
-	c.log().Warn("The ratings cache reached its cap and dropped live answers closest to expiry",
-		"cap", ratingsCacheMax, "dropped_expired", expired, "dropped_live", live, "entries", len(c.entries))
+	c.log().Warn("The ratings cache reached its cap and dropped the answers closest to expiry",
+		"cap", ratingsCacheMax, "dropped_expired", expired, "dropped_stale", stale,
+		"dropped_live", live, "entries", len(c.entries))
 }
 
 // ratingsCacheFile is the name the snapshot takes inside the cache directory.
@@ -821,7 +860,7 @@ func sourceOfRatingsKey(key string) string {
 	return ""
 }
 
-// load reads a previous snapshot, discarding anything already expired. A
+// load reads a previous snapshot, discarding anything expired past serving. A
 // missing or unreadable file is not an error: the cache simply starts empty.
 func (c *ratingsCache) load(logger *slog.Logger) {
 	if c == nil || c.path == "" {
@@ -853,7 +892,7 @@ func (c *ratingsCache) load(logger *slog.Logger) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for k, e := range snap.Entries {
-		if e.Meta == nil || !now.Before(e.ExpiresAt) {
+		if e.Meta == nil || (!now.Before(e.ExpiresAt) && !staleServable(e, now)) {
 			continue
 		}
 		// Only the sources whose reading changed are dropped; the rest of the
@@ -875,9 +914,10 @@ func (c *ratingsCache) load(logger *slog.Logger) {
 		"absent_streaks", len(c.streaks))
 }
 
-// Save writes the unexpired answers so a restart does not refetch them. It is
-// called on a timer and at shutdown, and writes through a temporary file so a
-// kill mid-write cannot leave a corrupt snapshot behind.
+// Save writes the unexpired answers, and the expired ones a hold-out may still
+// serve, so a restart does not refetch them. It is called on a timer and at
+// shutdown, and writes through a temporary file so a kill mid-write cannot
+// leave a corrupt snapshot behind.
 func (c *ratingsCache) Save() error {
 	if c == nil || c.path == "" {
 		return nil
@@ -886,7 +926,7 @@ func (c *ratingsCache) Save() error {
 	c.mu.Lock()
 	live := make(map[string]ratingsEntry, len(c.entries))
 	for k, e := range c.entries {
-		if !now.Before(e.ExpiresAt) {
+		if !now.Before(e.ExpiresAt) && !staleServable(e, now) {
 			continue
 		}
 		// An absence is kept too: trusted re-checks the source before it is served.

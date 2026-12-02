@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -54,12 +55,12 @@ func TestRememberedRatingsSurviveARestart(t *testing.T) {
 	}
 }
 
-// An entry past its TTL must not come back from disk.
+// An entry past its TTL and the stale window must not come back from disk.
 func TestExpiredAnswersAreNotRestored(t *testing.T) {
 	dir := t.TempDir()
 	c := newRatingsCache(time.Hour, nil)
 	c.path = filepath.Join(dir, ratingsCacheFile)
-	c.entries["stale"] = ratingsEntry{Meta: metaWith("rt"), ExpiresAt: time.Now().Add(-time.Minute)}
+	c.entries["stale"] = ratingsEntry{Meta: metaWith("rt"), ExpiresAt: time.Now().Add(-ratingsStaleServeMax - time.Minute)}
 	c.entries["fresh"] = ratingsEntry{Meta: metaWith("imdb"), ExpiresAt: time.Now().Add(time.Hour)}
 	if err := c.Save(); err != nil {
 		t.Fatal(err)
@@ -82,7 +83,7 @@ func TestTheCapEvictsRatherThanEmptying(t *testing.T) {
 	c := newRatingsCache(time.Hour, nil)
 	now := time.Now()
 	for i := 0; i < ratingsCacheMax; i++ {
-		c.entries[string(rune(i))+"k"] = ratingsEntry{
+		c.entries["k"+strconv.Itoa(i)] = ratingsEntry{
 			Meta: metaWith("imdb"), ExpiresAt: now.Add(time.Duration(i) * time.Second),
 		}
 	}
@@ -97,7 +98,7 @@ func TestTheCapEvictsRatherThanEmptying(t *testing.T) {
 		t.Errorf("eviction freed nothing: %d -> %d", before, after)
 	}
 	// The soonest to expire is the one that should have gone.
-	if _, ok := c.entries[string(rune(0))+"k"]; ok {
+	if _, ok := c.entries["k0"]; ok {
 		t.Error("the entry closest to expiry survived")
 	}
 }

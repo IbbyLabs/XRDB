@@ -65,8 +65,11 @@ func TestHeldOutEmptyBadgesAreClassified(t *testing.T) {
 		{"absence streak only", func(c *ratingsCache) {
 			c.streaks[key] = absentStreak{N: 1, At: time.Now().Add(-48 * time.Hour)}
 		}, emptyNoRating, false, false},
-		{"expired rating", func(c *ratingsCache) {
+		{"expired rating served stale", func(c *ratingsCache) {
 			c.entries[key] = ratingsEntry{Meta: rated, ExpiresAt: time.Now().Add(-time.Hour), TTL: time.Hour}
+		}, "", false, false},
+		{"rating expired past the stale window", func(c *ratingsCache) {
+			c.entries[key] = ratingsEntry{Meta: rated, ExpiresAt: time.Now().Add(-ratingsStaleServeMax - time.Hour), TTL: time.Hour}
 		}, emptyHeldOutExpired, true, true},
 		{"nothing remembered", func(*ratingsCache) {}, emptyHeldOutNever, true, true},
 	}
@@ -84,14 +87,20 @@ func TestHeldOutEmptyBadgesAreClassified(t *testing.T) {
 
 			lines := logLinesFrom(t, &buf)
 			empty := emptyLines(lines)
-			if len(empty) != 1 {
+			switch {
+			case tc.reason == "":
+				if len(empty) != 0 {
+					t.Errorf("empty-badge lines = %v, want none", empty)
+				}
+			case len(empty) != 1:
 				t.Fatalf("%d empty-badge lines, want 1", len(empty))
-			}
-			if got := empty[0]["empty_reason"]; got != tc.reason {
-				t.Errorf("empty_reason = %v, want %s", got, tc.reason)
-			}
-			if empty[0]["source"] != "imdb" || empty[0]["media_id"] != "tt1" || empty[0]["level"] != "INFO" {
-				t.Errorf("empty-badge line = %v", empty[0])
+			default:
+				if got := empty[0]["empty_reason"]; got != tc.reason {
+					t.Errorf("empty_reason = %v, want %s", got, tc.reason)
+				}
+				if empty[0]["source"] != "imdb" || empty[0]["media_id"] != "tt1" || empty[0]["level"] != "INFO" {
+					t.Errorf("empty-badge line = %v", empty[0])
+				}
 			}
 			if got := hasMsg(lines, holdOutMsg) != nil; got != tc.heldLine {
 				t.Errorf("held-out line present = %v, want %v", got, tc.heldLine)

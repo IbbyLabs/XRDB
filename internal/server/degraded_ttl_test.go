@@ -64,6 +64,20 @@ func TestDegradedCapOfZeroChangesNothing(t *testing.T) {
 	}
 }
 
+// A render that drew an expired rating while its source was held out redraws
+// once the hold lifts.
+func TestStaleRatingsRenderTakesTheDegradedTTL(t *testing.T) {
+	result := &compose.Result{RatingProviders: []string{"wikidata"}, StaleRatings: true}
+	ttls := degradedStore(20*time.Minute, map[string]time.Duration{"wikidata": 72 * time.Hour})
+
+	if got := effectiveTTL(result, ttls, "poster"); got != 20*time.Minute {
+		t.Errorf("effectiveTTL = %v, want 20m", got)
+	}
+	if got := renderTTL(result, ttls, "poster", 72*time.Hour); got != 20*time.Minute {
+		t.Errorf("renderTTL = %v, want 20m", got)
+	}
+}
+
 func TestFaultedRenderLastsUntilTheSourceIsBack(t *testing.T) {
 	ttls := degradedStore(20*time.Minute, map[string]time.Duration{"tmdb": 72 * time.Hour})
 	cases := []struct {

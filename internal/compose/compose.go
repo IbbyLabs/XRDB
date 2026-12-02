@@ -119,6 +119,9 @@ type Result struct {
 	// FreshFor caps how long the render may be kept, zero for no cap. Set on an
 	// episode drawn before it airs.
 	FreshFor time.Duration
+	// StaleRatings is true when a held-out source was drawn from an expired
+	// remembered rating. The server caps it at the degraded render TTL.
+	StaleRatings bool
 }
 
 // Pipeline orchestrates metadata fetch + image composition.
@@ -949,6 +952,21 @@ func withFetchProbe(ctx context.Context, fetched *bool) context.Context {
 	return context.WithValue(ctx, fetchProbeKey{}, fetched)
 }
 
+// staleRatingsKey carries a flag set when a source on this render was served
+// from an expired ratings cache entry.
+type staleRatingsKey struct{}
+
+func withStaleRatings(ctx context.Context) (context.Context, *atomic.Bool) {
+	flag := &atomic.Bool{}
+	return context.WithValue(ctx, staleRatingsKey{}, flag), flag
+}
+
+func markStaleRatings(ctx context.Context) {
+	if flag, ok := ctx.Value(staleRatingsKey{}).(*atomic.Bool); ok {
+		flag.Store(true)
+	}
+}
+
 func (p *Pipeline) fetchRatingsResilient(ctx context.Context, prov provider.Provider, req Request, artwork *provider.MediaMeta) (*provider.MediaMeta, bool, error) {
 	// A render carrying the owner's own credential for this source has its own
 	// upstream allowance, so the shared key's cooldown does not apply to it. This
@@ -981,6 +999,15 @@ func (p *Pipeline) fetchRatingsResilient(ctx context.Context, prov provider.Prov
 				"media_id", req.MediaID, "gate", gate,
 				"outcome", outcomeCached, "age_ms", age.Milliseconds())
 			return cached, true, nil
+		}
+		if stale, age, expiredFor, ok := p.ratings.peekStale(key); ok {
+			markStaleRatings(ctx)
+			p.log().InfoContext(ctx, "A ratings source is held out; serving an expired cached rating",
+				"id", logging.RequestID(ctx), "source", prov.Name(),
+				"media_id", req.MediaID, "gate", gate,
+				"outcome", outcomeStale, "age_ms", age.Milliseconds(),
+				"expired_for_ms", expiredFor.Milliseconds())
+			return stale, true, nil
 		}
 		return nil, false, fmt.Errorf("%s: %w", prov.Name(), heldOut)
 	}
@@ -1330,6 +1357,8 @@ const (
 	// remembered, which names the health tracker's smaller store, so the two can
 	// be counted apart.
 	outcomeCached = "cached"
+	// Served from an expired ratings cache entry while the source was held out.
+	outcomeStale = "stale"
 )
 
 func (p *Pipeline) Render(ctx context.Context, req Request) (*Result, error) {
@@ -1514,6 +1543,7 @@ func (p *Pipeline) Render(ctx context.Context, req Request) (*Result, error) {
 		marksDone <- marksResult{m, failed}
 	}()
 	ratingsCtx, faults := withFaultRetry(ctx)
+	ratingsCtx, staleRatings := withStaleRatings(ratingsCtx)
 	var allRatings []provider.Rating
 	var ratingProviders []string
 	var degraded, sourceFault, queueHeld bool
@@ -1538,6 +1568,7 @@ func (p *Pipeline) Render(ctx context.Context, req Request) (*Result, error) {
 	// the live table instead of trusting what the cache handed back.
 	p.applyTopRatedRank(meta, req.MediaID)
 	result.RatingProviders = ratingProviders
+	result.StaleRatings = staleRatings.Load()
 	result.Degraded = degraded
 	result.DegradedByUs = degraded && !sourceFault
 	result.DegradedByQueue = result.DegradedByUs && queueHeld

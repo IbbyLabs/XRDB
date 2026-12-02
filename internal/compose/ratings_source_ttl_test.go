@@ -177,7 +177,7 @@ func TestReachingTheCapLogsTheEviction(t *testing.T) {
 	c.storeLocked("mdblist|movie|new", meta, true, titleAge{})
 	c.mu.Unlock()
 
-	line := findLog(decodeLogLines(t, &buf), "The ratings cache reached its cap and dropped live answers")
+	line := findLog(decodeLogLines(t, &buf), "The ratings cache reached its cap and dropped the answers closest to expiry")
 	if line == nil {
 		t.Fatalf("no eviction line in %q", buf.String())
 	}
@@ -199,7 +199,7 @@ func TestDroppingOnlyExpiredAnswersAtTheCapIsLogged(t *testing.T) {
 	var buf bytes.Buffer
 	c := newRatingsCache(day, slog.New(slog.NewJSONHandler(&buf, nil)))
 	meta := metaWith("imdb")
-	past, future := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+	past, future := time.Now().Add(-ratingsStaleServeMax-time.Hour), time.Now().Add(time.Hour)
 	for i := 0; i < ratingsCacheMax; i++ {
 		at := future
 		if i%2 == 0 {
