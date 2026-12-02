@@ -2,6 +2,13 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.154.2](https://github.com/IbbyLabs/XRDB/compare/v3.154.1...v3.154.2) (2026-12-02)
+
+
+### Fixed
+
+* **ratings:** log why each badge is empty and stop counting absences as lost ([2ba79c5](https://github.com/IbbyLabs/XRDB/commit/2ba79c592286102ed280d63eea7771c824872238))
+
 ## [3.154.1](https://github.com/IbbyLabs/XRDB/compare/v3.154.0...v3.154.1) (2026-12-02)
 
 
