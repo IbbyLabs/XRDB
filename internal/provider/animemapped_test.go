@@ -21,10 +21,11 @@ func newTestAnimeMapper(t *testing.T) *animemap.Mapper {
 	}))
 	t.Cleanup(srv.Close)
 	return animemap.New(animemap.Options{
-		CacheDir:    t.TempDir(),
-		DatasetURL:  srv.URL,
-		MirrorURL:   srv.URL,
-		FallbackURL: "off",
+		CacheDir:      t.TempDir(),
+		DatasetURL:    srv.URL,
+		MirrorURL:     srv.URL,
+		FallbackURL:   "off",
+		SupplementURL: "off",
 	})
 }
 
