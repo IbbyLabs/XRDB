@@ -1,0 +1,153 @@
+package compose
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"xrdb_rewrite/internal/provider"
+)
+
+const emptyBadgeMsg = "A rating badge is left empty"
+
+// coolOff puts imdb into a rate-limit cooldown for interactive callers.
+func coolOff(t *testing.T, health *provider.HealthTracker) {
+	t.Helper()
+	for range 6 {
+		health.Failure("imdb", &provider.RateLimitError{
+			Source: "imdb", RetryAfter: time.Minute, Status: 429,
+		}, provider.CallerInteractive)
+	}
+	if !health.CoolingOff("imdb", provider.CallerInteractive) {
+		t.Fatal("setup: imdb was never held out")
+	}
+}
+
+func heldOutEmptyCount(health *provider.HealthTracker) int64 {
+	for _, s := range health.Snapshot() {
+		if s.Source == "imdb" {
+			var n int64
+			for _, v := range s.HeldOutEmpty {
+				n += v
+			}
+			return n
+		}
+	}
+	return 0
+}
+
+func emptyLines(lines []map[string]any) []map[string]any {
+	var out []map[string]any
+	for _, l := range lines {
+		if l["msg"] == emptyBadgeMsg {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func TestHeldOutEmptyBadgesAreClassified(t *testing.T) {
+	key := provider.GoodKey("imdb", "movie", "tt1")
+	rated := &provider.MediaMeta{Ratings: []provider.Rating{{Source: "imdb", Value: 7}}}
+	cases := []struct {
+		name     string
+		seed     func(c *ratingsCache)
+		reason   string
+		counted  bool
+		heldLine bool
+	}{
+		{"expired absence", func(c *ratingsCache) {
+			c.entries[key] = ratingsEntry{Meta: &provider.MediaMeta{}, ExpiresAt: time.Now().Add(-time.Hour), TTL: time.Hour}
+		}, emptyNoRating, false, false},
+		{"absence streak only", func(c *ratingsCache) {
+			c.streaks[key] = absentStreak{N: 1, At: time.Now().Add(-48 * time.Hour)}
+		}, emptyNoRating, false, false},
+		{"expired rating", func(c *ratingsCache) {
+			c.entries[key] = ratingsEntry{Meta: rated, ExpiresAt: time.Now().Add(-time.Hour), TTL: time.Hour}
+		}, emptyHeldOutExpired, true, true},
+		{"nothing remembered", func(*ratingsCache) {}, emptyHeldOutNever, true, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			src := &answersThenRefuses{name: "imdb", ratings: rated.Ratings}
+			p, health, cfg := heldOutPipeline(t, &buf, src)
+			src.stop()
+			coolOff(t, health)
+			tc.seed(p.ratings)
+			buf.Reset()
+
+			renderTitle(t, p, cfg, "tt1")
+
+			lines := logLinesFrom(t, &buf)
+			empty := emptyLines(lines)
+			if len(empty) != 1 {
+				t.Fatalf("%d empty-badge lines, want 1", len(empty))
+			}
+			if got := empty[0]["empty_reason"]; got != tc.reason {
+				t.Errorf("empty_reason = %v, want %s", got, tc.reason)
+			}
+			if empty[0]["source"] != "imdb" || empty[0]["media_id"] != "tt1" || empty[0]["level"] != "INFO" {
+				t.Errorf("empty-badge line = %v", empty[0])
+			}
+			if got := hasMsg(lines, holdOutMsg) != nil; got != tc.heldLine {
+				t.Errorf("held-out line present = %v, want %v", got, tc.heldLine)
+			}
+			if got := heldOutEmptyCount(health) > 0; got != tc.counted {
+				t.Errorf("counted as lost = %v, want %v", got, tc.counted)
+			}
+		})
+	}
+}
+
+func TestAnsweredAbsenceLogsNoRatingOnce(t *testing.T) {
+	var buf bytes.Buffer
+	src := &answersThenRefuses{name: "imdb"}
+	p, health, cfg := heldOutPipeline(t, &buf, src)
+
+	renderTitle(t, p, cfg, "tt1")
+
+	empty := emptyLines(logLinesFrom(t, &buf))
+	if len(empty) != 1 || empty[0]["empty_reason"] != emptyNoRating {
+		t.Fatalf("empty-badge lines = %v, want one no_rating", empty)
+	}
+	if heldOutEmptyCount(health) != 0 {
+		t.Error("an answered absence was counted as lost")
+	}
+}
+
+func TestARatedAnswerLogsNoEmptyBadge(t *testing.T) {
+	var buf bytes.Buffer
+	src := &answersThenRefuses{name: "imdb", ratings: []provider.Rating{{Source: "imdb", Value: 8}}}
+	p, _, cfg := heldOutPipeline(t, &buf, src)
+
+	renderTitle(t, p, cfg, "tt1")
+
+	if empty := emptyLines(logLinesFrom(t, &buf)); len(empty) != 0 {
+		t.Fatalf("a rated answer logged an empty badge: %v", empty)
+	}
+}
+
+func TestFailedFetchReasons(t *testing.T) {
+	p := &Pipeline{ratings: newRatingsCache(time.Hour, nil)}
+	prov := &answersThenRefuses{name: "imdb"}
+	req := Request{ContentType: "movie", MediaID: "tt1"}
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{errors.New("boom"), emptyError},
+		{&provider.RateLimitError{Source: "imdb", Status: 429}, emptyError},
+		{fmt.Errorf("imdb: %w", context.DeadlineExceeded), emptyTimeout},
+		{errRatingsStageDeadline, emptyTimeout},
+		{fmt.Errorf("imdb: %w", provider.ErrPacerBacklog), emptyHeldOutNever},
+	}
+	for _, tc := range cases {
+		if got := p.emptyBadgeReason(context.Background(), prov, req, nil, tc.err); got != tc.want {
+			t.Errorf("%v: reason = %q, want %q", tc.err, got, tc.want)
+		}
+	}
+}

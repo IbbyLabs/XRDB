@@ -3109,6 +3109,10 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 				"media_id", req.MediaID, "took_ms", time.Since(started).Milliseconds(),
 				"ratings", len(ratingsOf(meta)), "fetched", fetched)
 		}
+		// A failed free supplier is asked again in the fan-out, which logs it.
+		if err == nil {
+			p.logEmptyBadge(ctx, prov.Name(), req.MediaID, p.emptyBadgeReason(ctx, prov, req, meta, nil), nil)
+		}
 		if err != nil || meta == nil {
 			continue
 		}
@@ -3176,6 +3180,8 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 					"media_id", req.MediaID, "took_ms", time.Since(started).Milliseconds(),
 					"ratings", len(ratingsOf(meta)), "fetched", fetched)
 			}
+			emptyReason := p.emptyBadgeReason(ctx, prov, req, meta, err)
+			p.logEmptyBadge(ctx, prov.Name(), req.MediaID, emptyReason, err)
 			if err != nil {
 				// Only a throttled source counts. A scraped source reports "no
 				// match" as an error too, and that is a permanent fact about the
@@ -3195,6 +3201,10 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 					}
 					if provider.GateIsAQueue(gate) {
 						queueHeld.Store(true)
+					}
+					// A source whose remembered answer is "no rating" lost nothing.
+					if emptyReason == emptyNoRating {
+						return
 					}
 					// Whose allowance was spent, on every gate rather than only
 					// the paced ones. On an upstream refusal it is the field that
