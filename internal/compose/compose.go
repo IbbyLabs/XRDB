@@ -24,7 +24,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // register WebP decoding (metahub serves WebP)
 
 	"xrdb_rewrite/internal/imageconfig"
@@ -2933,7 +2932,7 @@ func capToSource(dim render.Dimensions, src image.Rectangle, floor render.Dimens
 	return capped
 }
 
-// resizeFit scales src to cover maxW×maxH using bilinear interpolation,
+// resizeFit scales src to cover maxW×maxH with a Catmull-Rom kernel,
 // then center-crops to exact dimensions.
 func resizeFit(src image.Image, maxW, maxH int) image.Image {
 	srcB := src.Bounds()
@@ -2946,12 +2945,7 @@ func resizeFit(src image.Image, maxW, maxH int) image.Image {
 	// the 780x1170 a poster render wants. Interpolating that costs as much as a
 	// real resize and changes nothing, so hand it back untouched.
 	if srcW == maxW && srcH == maxH {
-		if n, ok := src.(*image.NRGBA); ok {
-			return n
-		}
-		exact := image.NewNRGBA(image.Rect(0, 0, maxW, maxH))
-		draw.Draw(exact, exact.Bounds(), src, srcB.Min, draw.Src)
-		return exact
+		return render.ToNRGBA(src)
 	}
 
 	scaleX := float64(maxW) / float64(srcW)
@@ -2970,20 +2964,17 @@ func resizeFit(src image.Image, maxW, maxH int) image.Image {
 		scaledH = maxH
 	}
 
-	scaled := image.NewNRGBA(image.Rect(0, 0, scaledW, scaledH))
-	if scaledW == srcW && scaledH == srcH {
-		// Cover needs no scale, only the crop below. Reached when the box shares
-		// the source's longer axis but rounds a pixel short on the other.
-		draw.Draw(scaled, scaled.Bounds(), src, srcB.Min, draw.Src)
-	} else {
-		xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), src, srcB, xdraw.Over, nil)
-	}
-
 	offsetX := (scaledW - maxW) / 2
 	offsetY := (scaledH - maxH) / 2
-	dst := image.NewNRGBA(image.Rect(0, 0, maxW, maxH))
-	draw.Draw(dst, dst.Bounds(), scaled, image.Pt(offsetX, offsetY), draw.Src)
-	return dst
+	crop := image.Rect(offsetX, offsetY, offsetX+maxW, offsetY+maxH)
+	if scaledW == srcW && scaledH == srcH {
+		// Cover needs no scale, only the crop. Reached when the box shares the
+		// source's longer axis but rounds a pixel short on the other.
+		dst := image.NewNRGBA(image.Rect(0, 0, maxW, maxH))
+		draw.Draw(dst, dst.Bounds(), src, srcB.Min.Add(crop.Min), draw.Src)
+		return dst
+	}
+	return render.ResizeCrop(src, scaledW, scaledH, crop)
 }
 
 // collectRatingsWithProviders calls all non-artwork providers in parallel and
@@ -3304,13 +3295,7 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 // toNRGBA converts any image.Image to *image.NRGBA for in-place drawing.
 // If src is already *image.NRGBA, it is returned as-is.
 func toNRGBA(src image.Image) *image.NRGBA {
-	if dst, ok := src.(*image.NRGBA); ok {
-		return dst
-	}
-	bounds := src.Bounds()
-	dst := image.NewNRGBA(bounds)
-	draw.Draw(dst, bounds, src, bounds.Min, draw.Src)
-	return dst
+	return render.ToNRGBA(src)
 }
 
 func buildCacheKey(req Request) string {

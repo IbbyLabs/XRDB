@@ -71,9 +71,9 @@ func TestDefaultRendersArePinnedOnPosterAndThumbnail(t *testing.T) {
 		t.Skip("digests are recorded on arm64; float rounding differs elsewhere")
 	}
 	want := map[string]string{
-		"poster/bottom":        "22cf2ed408791caa960c524b30a5f67b116e5c3cdb193817e6cb3cf37c3b4a7f",
-		"poster/right":         "c4de08dd7cf604e3070396b3ae6df03617b76ca676824a92a5c265a90bff7b79",
-		"poster/top-bottom":    "34a025b10fb2b0c9f14fca218db1b2f8e25a3541e615cebd0632a5cd26ac4599",
+		"poster/bottom":        "d6c8d94745b517f3e9c7fcf76f18aae0df07f0b86dc4bce839fb43c8abe9aa2b",
+		"poster/right":         "eacba21aa4a7601ea7cce164f287e5fa5f2eb583f8352782667c7dbcd6c345b5",
+		"poster/top-bottom":    "63eaa454b0e1dce49a4b936e0f214f60fb08e5a2dd1513f5a74982038e0b02d3",
 		"thumbnail/bottom":     "aa537daf4239e005be7727331505c217e98c5f2386893e960c5abed1f9ce6806",
 		"thumbnail/right":      "bd1305aa20c14b0363cc4ade1766fd9ff10e99fb85b8c73c282df1729f6b9d68",
 		"thumbnail/top-bottom": "15ada5aa8987e7806d10b2589c7a73a426c29cbc802cef62450adc118e271240",

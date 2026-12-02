@@ -6,8 +6,6 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
-
-	xdraw "golang.org/x/image/draw"
 )
 
 // Format is the wire encoding for a delivered render.
@@ -130,12 +128,7 @@ func Downsample(img image.Image, target Dimensions) image.Image {
 		return img
 	}
 	w, h := fitWithin(b.Dx(), b.Dy(), target.Width, target.Height)
-	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
-	// CatmullRom is the sharpest of the x/image kernels and this runs once per
-	// render behind the cache, so the extra cost over bilinear is not on a hot
-	// path.
-	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, b, xdraw.Over, nil)
-	return dst
+	return Resize(img, w, h)
 }
 
 // fitWithin returns the largest width/height with the same aspect ratio as
