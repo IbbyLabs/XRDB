@@ -59,6 +59,11 @@ export function previewPayload(cfg: ConfigState): Record<string, unknown> {
   return payload;
 }
 
+/** The preview render URL for one surface's config. */
+export function buildPreviewSrc(type: MediaType, id: string, cfg: ConfigState, renderKey: string, previewToken?: string): string {
+  return renderUrl(type, id || DEFAULT_MEDIA_ID, JSON.stringify(previewPayload(cfg)), renderKey, previewToken);
+}
+
 /**
  * The configurator's whole editing state: the four surface configs, the title
  * on preview, undo history, the live preview URL and what survives a reload.
@@ -185,7 +190,7 @@ export function useConfiguratorState() {
 
   const buildSrc = useCallback((type: MediaType, id: string, cfg: ConfigState) => (
     // Naming the loaded profile lets the preview apply its stored provider keys.
-    renderUrl(type, id || DEFAULT_MEDIA_ID, JSON.stringify(previewPayload(cfg)), renderKey, loadedProfile?.previewToken)
+    buildPreviewSrc(type, id, cfg, renderKey, loadedProfile?.previewToken)
   ), [renderKey, loadedProfile]);
 
   const applyRenderKey = useCallback((value: string) => {
