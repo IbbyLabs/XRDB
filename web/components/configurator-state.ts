@@ -344,6 +344,7 @@ export function useConfiguratorState() {
   }));
 
   const resetSurface = () => mutateSurface(() => ({ ...DEFAULT_CONFIG }));
+  const resetSurfaceTo = (base: ConfigState) => mutateSurface(() => ({ ...base }));
 
   const applyTemplate = (tpl: Template) => {
     const parsed = tpl.config as Partial<ConfigState>;
@@ -450,7 +451,7 @@ export function useConfiguratorState() {
     onPreviewLoad, onPreviewError,
     shareState, shareLook, shareLink,
     canUndo, canRedo, undo, redo,
-    updateConfig, moveRating, toggleRating, toggleBadge, resetSurface, applyTemplate,
+    updateConfig, moveRating, toggleRating, toggleBadge, resetSurface, resetSurfaceTo, applyTemplate,
     handleLoadPreview, handleLoadConfigs, copyToAllSurfaces, handleMediaSelect,
     applyRenderKey, applyRemember, mediaTypeLabel, otherSurfaceLabels, configKey,
   };

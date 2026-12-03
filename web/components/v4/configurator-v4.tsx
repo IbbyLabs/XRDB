@@ -9,6 +9,7 @@ import { DEFAULT_CONFIG, MEDIA_TYPES, fromStoredConfig, type ConfigState, type S
 import { sameConfigValue, useConfiguratorState, type ConfiguratorState } from '../configurator-state';
 import { useProfile } from '../profile-panel';
 import { EditContext, OnOff } from './controls';
+import { DockMenu } from './dock-menu';
 import { Icon } from './icons';
 import { KEY_SECTIONS } from './option-map';
 import { Preview } from './preview';
@@ -196,6 +197,7 @@ export function ConfiguratorV4() {
   const profile = s.loadedProfile;
   const surface = s.mediaTypeLabel;
   const changes = changedCount(s.config, saved?.[s.mediaType] ?? fresh);
+  const atDefaults = changedCount(s.config, fresh) === 0;
 
   const copyFromDock = async () => {
     const ok = await copyText(s.configKey || s.shareLink());
@@ -230,6 +232,8 @@ export function ConfiguratorV4() {
   } else {
     status = <><Icon name="i-check" /><span><b>{t('Saved')}</b> {t('to {name}', { name })}</span></>;
   }
+
+  const pending = profile ? pr.isDirty || pr.locked || Boolean(pr.saveError) : changes > 0;
 
   const thumbImg = s.previewSrc && !s.imgError
     // eslint-disable-next-line @next/next/no-img-element
@@ -307,18 +311,17 @@ export function ConfiguratorV4() {
 
             <div className="dock-shell">
               <Toast s={s} />
-              <div className="dock glass">
-                <button ref={thumbRef} type="button" className="dock-thumb" data-field="action:backToPreview"
+              <div className={`dock glass${dockAction ? ' has-action' : ''}`}>
+                <button ref={thumbRef} type="button" className={`dock-thumb${pending ? ' is-pending' : ''}`} data-field="action:backToPreview"
                   aria-label={t('Show the preview')} aria-haspopup="dialog" aria-expanded={sheetOpen}
                   onClick={e => openSheet(e.detail === 0)}>
                   {thumbImg}
                 </button>
-                <p aria-live="polite">{status}</p>
+                <p>{status}</p>
+                <span className="sr-only" aria-live="polite">{status}</span>
                 <div className="dock-btns">
-                  <button type="button" className="btn btn-plain" onClick={() => { s.resetSurface(); s.flash('info', t('{surface} reset to defaults', { surface })); }}
-                    data-field="action:resetSurface" title={t('Reset every setting for the {surface} surface', { surface })}>
-                    {t('Reset {surface} to Defaults', { surface })}
-                  </button>
+                  <DockMenu surface={surface} atDefaults={atDefaults}
+                    onReset={() => { s.resetSurfaceTo(fresh); s.flash('info', t('{surface} reset to defaults', { surface })); }} />
                   {dockAction}
                   {section.id === 'install' && route !== 'sections'
                     ? <button type="button" className="btn btn-ink" onClick={() => void copyFromDock()}>

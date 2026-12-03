@@ -192,6 +192,17 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .dock p svg { width: 18px; height: 18px; flex: none; color: var(--up); }
 .dock-btns { display: flex; align-items: center; gap: var(--s2); flex: none; }
 .dock-thumb { display: none; }
+.dock-more { position: relative; flex: none; }
+.dock-menu { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 31; width: max-content; min-width: 248px; max-width: calc(100vw - 2 * var(--s4)); padding: 6px; border-radius: var(--r-panel); background: var(--glass-solid); border: 1px solid var(--line-soft); box-shadow: var(--shadow-card); display: grid; gap: 2px; animation: sheet-in var(--dur-reveal) var(--ease-out); }
+.dock-menu[hidden] { display: none; }
+.dock-menu button { display: flex; align-items: center; min-height: 48px; padding: 0 var(--s4); border: 0; border-radius: var(--r-glyph); background: none; font: inherit; font-weight: 600; font-size: var(--t-callout); text-align: left; color: var(--ink); cursor: pointer; transition: background-color var(--dur-fade); }
+.dock-menu button:hover:not(:disabled) { background: var(--fill-quiet); }
+.dock-menu button.danger { color: var(--down-text); }
+.dock-menu button:disabled { color: var(--ink-3); cursor: default; }
+.dock-menu .note { padding: 0 var(--s4) var(--s2); font-size: var(--t-footnote); color: var(--ink-3); }
+.dock-thumb.is-pending { position: relative; overflow: visible; }
+.dock-thumb.is-pending img, .dock-thumb.is-pending .sk-block { border-radius: inherit; }
+.dock-thumb.is-pending::after { content: ""; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--glass-solid); animation: dot-in var(--dur-spring) var(--spring); }
 
 .toast { margin: 0; animation: sheet-in var(--dur-reveal) var(--ease-out); box-shadow: var(--shadow-card); background: var(--glass-solid); }
 .toast p { margin-top: 0 !important; color: var(--ink); }
@@ -405,11 +416,14 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   .tpl.scroll-row > * { flex: 0 0 72%; }
   .cfg { padding-top: var(--s4); }
   .dock-shell { bottom: 0; margin-inline: calc(-1 * var(--gutter)); }
-  .dock { flex-wrap: wrap; border-radius: var(--r-card) var(--r-card) 0 0; padding: var(--s3) var(--s3) calc(var(--s3) + env(safe-area-inset-bottom)); }
+  .dock { border-radius: var(--r-card) var(--r-card) 0 0; padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom)); }
   .dock.glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .dock p { flex: 1 1 0; }
-  .dock-btns { flex-wrap: wrap; width: 100%; }
-  .dock-btns .btn { flex: 1 1 auto; }
+  .dock p { flex: 1 1 0; font-size: var(--t-footnote); }
+  .dock p > span:not(.unsaved) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dock.has-action p { display: none; }
+  .dock.has-action .dock-btns { flex: 1 1 auto; }
+  .dock-btns .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--s3); }
+  .dock-thumb { width: 36px; height: 48px; }
   .toast { margin-inline: var(--s3); }
   .range { min-width: 0; }
 }
