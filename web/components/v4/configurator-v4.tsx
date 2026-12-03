@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { browserPosterLang, useT } from '@/lib/i18n';
-import { updateProfile } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
 import { useInstanceFeatures } from '@/lib/instance-features';
-import { DEFAULT_CONFIG, MEDIA_TYPES, toStoredConfig, type ConfigState, type SurfaceConfigs } from '../configurator-types';
+import { DEFAULT_CONFIG, MEDIA_TYPES, fromStoredConfig, type ConfigState, type SurfaceConfigs } from '../configurator-types';
 import { sameConfigValue, useConfiguratorState, type ConfiguratorState } from '../configurator-state';
+import { useProfile } from '../profile-panel';
 import { EditContext, OnOff } from './controls';
 import { Icon } from './icons';
 import { KEY_SECTIONS } from './option-map';
@@ -15,8 +15,13 @@ import { ArtworkSection } from './section-artwork';
 import { BadgesSection } from './section-badges';
 import { InstallSection } from './section-install';
 import { DirtyContext, SectionList, SectionNav, onSectionClick, sectionHref } from './section-list';
-import { PendingSection } from './section-pending';
 import { StartSection } from './section-start';
+import { RatingsSection } from './section-ratings';
+import { ScoresSection } from './section-scores';
+import { StreamingSection } from './section-streaming';
+import { InfoSection } from './section-info';
+import { OutputSection } from './section-output';
+import { ProfileSection } from './section-profile';
 import { SECTIONS, SECTION_COUNTS, isSectionId, type SectionDef, type SectionId } from './sections';
 
 type Route = SectionId | 'sections';
@@ -96,9 +101,6 @@ export function ConfiguratorV4() {
   const thumbRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusHeading = useRef(false);
-  // The config as last saved from this tab, so the dock and the dots can say what is unsaved.
-  const [saved, setSaved] = useState<SurfaceConfigs | null>(null);
-  const [saving, setSaving] = useState(false);
   const [dockCopy, setDockCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   useEffect(() => {
@@ -110,6 +112,13 @@ export function ConfiguratorV4() {
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
+
+  // A loaded profile saves itself as you edit, the same way the classic configurator does.
+  const pr = useProfile({
+    configs: s.configs, mediaType: s.mediaType, mediaId: s.mediaId, mediaTitle: s.mediaTitle,
+    loaded: s.loadedProfile, setLoaded: s.setLoadedProfile, onLoadConfigs: s.handleLoadConfigs,
+    onLoadPreview: s.handleLoadPreview, flash: s.flash,
+  });
 
   const goTo = useCallback((id: Route) => {
     const href = id === 'sections' ? '/configurator?s=sections' : sectionHref(id);
@@ -178,49 +187,19 @@ export function ConfiguratorV4() {
 
   // What a first visit starts from: the defaults in the browser's language.
   const fresh = useMemo<ConfigState>(() => (s.hydrated ? { ...DEFAULT_CONFIG, language: browserPosterLang() } : DEFAULT_CONFIG), [s.hydrated]);
+  // A loaded profile compares against what the server last stored; otherwise against a first visit.
+  const saved = useMemo<SurfaceConfigs | null>(
+    () => (s.loadedProfile && pr.savedSnapshot ? fromStoredConfig({ surfaces: JSON.parse(pr.savedSnapshot) }) : null),
+    [s.loadedProfile, pr.savedSnapshot],
+  );
   const dirty = useMemo(() => dirtySections(s.configs, saved, fresh), [s.configs, saved, fresh]);
   const section: SectionDef = SECTIONS.find(x => x.id === (route === 'sections' ? 'start' : route)) ?? SECTIONS[0];
   const index = SECTIONS.indexOf(section);
   const prev = SECTIONS[index - 1];
   const next = SECTIONS[index + 1];
   const profile = s.loadedProfile;
-  const locked = profile !== null && profile.hasPassword && !profile.password;
   const surface = s.mediaTypeLabel;
-  const baseline = saved?.[s.mediaType] ?? fresh;
-  const changes = changedCount(s.config, baseline);
-  const isSaved = profile !== null && saved !== null && dirty.size === 0;
-
-  const save = async () => {
-    if (!profile) { goTo('profile'); return; }
-    if (locked) {
-      s.flash('error', t('Unlock "{name}" with its password before saving.', { name: profile.name || profile.alias || profile.id }));
-      goTo('profile');
-      return;
-    }
-    setSaving(true);
-    const snapshot = s.configs;
-    try {
-      const updated = await updateProfile(profile.id, {
-        name: profile.name,
-        type: s.mediaType,
-        config: toStoredConfig(snapshot),
-        preview: { mediaType: s.mediaType, id: s.mediaId, title: s.mediaTitle },
-      }, profile.password || undefined);
-      s.setLoadedProfile({
-        ...profile,
-        versionToken: updated.versionToken ?? '',
-        previewToken: updated.previewToken ?? profile.previewToken,
-        keysSet: updated.keysSet ?? profile.keysSet,
-      });
-      setSaved(snapshot);
-      s.flash('success', t('Saved to {name}', { name: profile.alias || profile.name || profile.id }));
-    } catch (e) {
-      console.error('Saving the profile failed', e);
-      s.flash('error', (e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
+  const changes = changedCount(s.config, saved?.[s.mediaType] ?? fresh);
 
   const copyFromDock = async () => {
     const ok = await copyText(s.configKey || s.shareLink());
@@ -228,16 +207,33 @@ export function ConfiguratorV4() {
     setTimeout(() => setDockCopy('idle'), 2000);
   };
 
-  const status = saving
-    ? <span><b>{t('Saving…')}</b></span>
-    : isSaved
-      ? <><Icon name="i-check" /><span>{t('Saved to {name}', { name: profile?.alias || profile?.name || '' })}</span></>
-      : changes === 0 && !profile
-        ? <span>{t('Default settings on {surface}', { surface })}</span>
-        : <><span className="unsaved" aria-hidden="true" /><span>
-          <b>{changes === 1 ? t('1 change') : t('{n} changes', { n: changes })}</b>{' '}
-          {t('on {surface}, not saved', { surface })}
-        </span></>;
+  const name = profile ? (profile.alias || profile.name || profile.id) : '';
+  let status: React.ReactNode;
+  let dockAction: React.ReactNode;
+  if (!profile) {
+    status = changes === 0
+      ? <span>{t('Default settings on {surface}', { surface })}</span>
+      : <><span className="unsaved" aria-hidden="true" /><span>
+        <b>{changes === 1 ? t('1 change') : t('{n} changes', { n: changes })}</b> {t('on {surface}, not saved', { surface })}
+      </span></>;
+    dockAction = (
+      <button type="button" className="btn btn-tint" onClick={() => goTo('profile')} data-field="action:saveShortcut"
+        title={t('Save these settings to a profile')}>{t('Save')}</button>
+    );
+  } else if (pr.locked) {
+    status = <><span className="unsaved warn" aria-hidden="true" /><span><b>{t('Locked')}</b> {t('Nothing is saving')}</span></>;
+    dockAction = <button type="button" className="btn btn-tint" onClick={() => goTo('profile')} data-field="action:saveShortcut">{t('Unlock')}</button>;
+  } else if (pr.isDirty && pr.saveError) {
+    status = <><Icon name="i-warn" className="err" /><span><b>{t('Not saved')}</b> <span className="why">{pr.saveError}</span></span></>;
+    dockAction = (
+      <button type="button" className="btn btn-tint" onClick={() => void pr.handleUpdate(true)} disabled={pr.busy}
+        data-field="action:saveShortcut">{t('Retry')}</button>
+    );
+  } else if (pr.reattaching || pr.isDirty || pr.busy) {
+    status = <span className="saving"><span className="dot" aria-hidden="true" /><b>{pr.reattaching ? t('Reconnecting…') : t('Saving…')}</b></span>;
+  } else {
+    status = <><Icon name="i-check" /><span><b>{t('Saved')}</b> {t('to {name}', { name })}</span></>;
+  }
 
   const thumbImg = s.previewSrc && !s.imgError
     // eslint-disable-next-line @next/next/no-img-element
@@ -250,10 +246,15 @@ export function ConfiguratorV4() {
   let body: React.ReactNode;
   if (!routed || !s.hydrated) body = <SectionSkeleton />;
   else if (route === 'sections') body = <SectionList current="sections" goTo={goTo} />;
-  else if (!section.built) body = <PendingSection section={section} />;
-  else if (section.id === 'start') body = <StartSection s={s} goTo={goTo} />;
+  else if (section.id === 'start') body = <StartSection s={s} />;
   else if (section.id === 'artwork') body = <ArtworkSection mediaType={s.mediaType} />;
   else if (section.id === 'badges') body = <BadgesSection features={features} />;
+  else if (section.id === 'ratings') body = <RatingsSection s={s} />;
+  else if (section.id === 'scores') body = <ScoresSection />;
+  else if (section.id === 'streaming') body = <StreamingSection s={s} />;
+  else if (section.id === 'info') body = <InfoSection s={s} goTo={goTo} />;
+  else if (section.id === 'output') body = <OutputSection s={s} />;
+  else if (section.id === 'profile') body = <ProfileSection s={s} pr={pr} />;
   else body = <InstallSection s={s} goTo={goTo} />;
 
   const title = route === 'sections' ? t('All Sections') : section.id === 'start' ? t('Configurator') : t(section.title);
@@ -266,15 +267,13 @@ export function ConfiguratorV4() {
           <div className="cfg-main">
             <div className="stepper">
               <span className="select boxed">
-                <select aria-label={t('Section')} value={route === 'sections' ? '' : section.id}
-                  onChange={e => isSectionId(e.target.value) && goTo(e.target.value)}>
-                  {route === 'sections' && <option value="">{t('Choose a section')}</option>}
+                <select aria-label={t('Section')} value={route === 'sections' ? 'sections' : section.id}
+                  onChange={e => { const v = e.target.value; if (v === 'sections' || isSectionId(v)) goTo(v); }}>
+                  <option value="sections">{t('All Sections')}</option>
                   {SECTIONS.map(x => <option key={x.id} value={x.id}>{t(x.title)}</option>)}
                 </select>
                 <Icon name="i-chev" />
               </span>
-              <a className="btn btn-tint" href="/configurator?s=sections" aria-current={route === 'sections' ? 'page' : undefined}
-                onClick={e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); goTo('sections'); } }}>{t('All Sections')}</a>
               {route !== 'sections' && <p className="hint">{t('Section {n} of {total}', { n: index + 1, total: SECTIONS.length })}</p>}
             </div>
 
@@ -286,12 +285,11 @@ export function ConfiguratorV4() {
                   <div className="meta">
                     <span>{t('{n} settings', { n: SECTION_COUNTS[section.id] })}</span>
                     <span>{section.perSurface ? t('Set per surface') : t('Whole config')}</span>
-                    {!section.built && <span className="tag warn">{t('Not built yet')}</span>}
                   </div>
                 )}
               </header>
 
-              {route !== 'sections' && section.perSurface && section.built && (
+              {route !== 'sections' && section.perSurface && (
                 <div className="scope">
                   <p>{t('Editing')} <b>{surface}</b>. {t('{others} keep their own settings.', { others: s.otherSurfaceLabels })}</p>
                   <button type="button" className="btn btn-tint" onClick={s.copyToAllSurfaces} data-field="action:copyToAllSurfaces">{t('Copy to All Surfaces')}</button>
@@ -325,10 +323,7 @@ export function ConfiguratorV4() {
                     data-field="action:resetSurface" title={t('Reset every setting for the {surface} surface', { surface })}>
                     {t('Reset {surface}', { surface })}
                   </button>
-                  <button type="button" className="btn btn-tint" onClick={() => void save()} disabled={saving || isSaved}
-                    data-field="action:saveShortcut" title={profile ? undefined : t('Save these settings to a profile')}>
-                    {isSaved ? t('Saved') : t('Save')}
-                  </button>
+                  {dockAction}
                   {section.id === 'install' && route !== 'sections'
                     ? <button type="button" className="btn btn-ink" onClick={() => void copyFromDock()}>
                       <span aria-live="polite">{dockCopy === 'copied' ? t('Copied') : s.configKey ? t('Copy Config Key') : t('Copy Share Link')}</span>

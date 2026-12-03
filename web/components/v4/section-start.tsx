@@ -7,8 +7,6 @@ import { fetchTemplates, type Template } from '@/lib/api';
 import { BRAND_DISCORD_URL } from '@/lib/brand';
 import type { ConfiguratorState } from '../configurator-state';
 import { Icon } from './icons';
-import { SectionList } from './section-list';
-import type { SectionId } from './sections';
 
 const CATEGORY_LABELS: Record<string, string> = {
   minimal: msg('Minimal'), detailed: msg('Detailed'), cinema: msg('Cinema'), streaming: msg('Streaming'),
@@ -73,7 +71,7 @@ function Templates({ s }: { s: ConfiguratorState }) {
   );
 }
 
-export function StartSection({ s, goTo }: { s: ConfiguratorState; goTo: (id: SectionId) => void }) {
+export function StartSection({ s }: { s: ConfiguratorState }) {
   const t = useT();
   const mod = useModKey();
   return (
@@ -98,8 +96,6 @@ export function StartSection({ s, goTo }: { s: ConfiguratorState; goTo: (id: Sec
         <Templates s={s} />
       </section>
 
-      <SectionList current="start" goTo={goTo} className="phone-only" />
-
       <section className="panel kbd-only" aria-labelledby="kbd-head">
         <div className="panel-head"><div><h2 id="kbd-head">{t('Keyboard Shortcuts')}</h2></div></div>
         <div className="set" data-field="kbd:undoRedo">
@@ -111,13 +107,6 @@ export function StartSection({ s, goTo }: { s: ConfiguratorState; goTo: (id: Sec
         </div>
       </section>
 
-      <section className="panel" aria-label={t('Kept in this browser')}>
-        <div className="set" data-field="persist:session">
-          <div><b>{t('Kept on Reload')}</b>
-            <p className="hint">{t('Surface, title and all four surfaces stay put in this tab. Pins, recent profiles and Fine Tuning are kept in this browser.')}</p>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

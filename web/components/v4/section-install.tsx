@@ -12,6 +12,7 @@ import { useIsCanonicalHost } from '../public-instance-card';
 import type { ConfiguratorState } from '../configurator-state';
 import { Card, OnOff, SetRow, F } from './controls';
 import { Icon } from './icons';
+import { SetByApps } from './set-by-apps';
 
 const PUBLIC_URLS = new Set(PUBLIC_INSTANCES.map(i => normaliseOrigin(i.url)));
 const CUSTOM = '__custom__';
@@ -234,6 +235,8 @@ export function InstallSection({ s, goTo }: { s: ConfiguratorState; goTo: (id: '
           </SetRow>
         ))}
       </Card>
+
+      <SetByApps />
     </>
   );
 }

@@ -27,7 +27,8 @@ export type BoolKey = KeysOf<boolean>;
 export type NumKey = KeysOf<number>;
 export type StrKey = KeysOf<string>;
 
-export interface Option { id: string; label: string }
+/** A choice; field marks a value v3 never offered, for the parity check. */
+export interface Option { id: string; label: string; field?: string }
 
 /** A setting row: label and help on the left, the control on the right. */
 export function SetRow({ label, hint, tag, layout, children, labelId }: {
@@ -108,14 +109,14 @@ export function SelectCtl({ k, label, options, value, onChange, field, disabled 
         onChange={e => (onChange ? onChange(e.target.value) : k && update(k, e.target.value))}
       >
         {!known && <option value={current}>{current || t('Default')}</option>}
-        {options.map(o => <option key={o.id} value={o.id}>{t(o.label)}</option>)}
+        {options.map(o => <option key={o.id} value={o.id} data-field={o.field}>{t(o.label)}</option>)}
       </select>
       <Icon name="i-chev" />
     </span>
   );
 }
 
-/** Mutually exclusive choices: a segmented row for four or fewer, a grid above that. */
+/** Mutually exclusive choices: a segmented row for three or fewer, a grid above that. */
 export function Choice({ k, label, options, value, onChange, field, grid }: {
   k?: StrKey; label: string; options: readonly Option[];
   value?: string; onChange?: (v: string) => void; field?: string; grid?: boolean;
@@ -123,11 +124,11 @@ export function Choice({ k, label, options, value, onChange, field, grid }: {
   const t = useT();
   const { config, update } = useEdit();
   const current = shownValue(value ?? (k ? String(config[k] ?? '') : ''), options);
-  const asGrid = grid ?? options.length > 4;
+  const asGrid = grid ?? options.length > 3;
   return (
     <div className={asGrid ? 'opts' : 'seg'} role="group" aria-label={label} data-field={field ?? k}>
       {options.map(o => (
-        <button key={o.id} type="button" aria-pressed={current === o.id}
+        <button key={o.id} type="button" aria-pressed={current === o.id} data-field={o.field}
           onClick={() => (onChange ? onChange(o.id) : k && update(k, o.id))}>
           {t(o.label)}
         </button>

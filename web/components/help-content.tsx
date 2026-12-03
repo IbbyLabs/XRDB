@@ -42,6 +42,9 @@ export function HelpContent() {
             <li>{rich('<b>Style each surface</b> — poster, backdrop, thumbnail and logo are configured separately; use <i>Copy to all surfaces</i> to match them.', MARKUP)}</li>
             <li>{rich('<b>Save a profile</b> to get a short config key, then open <i>Install</i> to wire it into your media setup. You can also share a link that carries the exact look.', MARKUP)}</li>
           </ol>
+          <p className="help-note" data-field="persist:session">
+            {t('A reload keeps your surface, title and all four surfaces in that tab. Pins, recent profiles and the fine tuning switch stay in the browser.')}
+          </p>
         </section>
 
         <section aria-labelledby="help-sources">

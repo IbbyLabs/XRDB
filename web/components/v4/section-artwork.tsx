@@ -10,7 +10,13 @@ import {
   Card, F, Fine, NumInput, OnOff, OnOffField, Range, SelectCtl, SetRow, Choice, Well, useEdit, type Option,
 } from './controls';
 
-const PER_TYPE: readonly Option[] = [{ id: '', label: msg('Default') }, ...ARTWORK_OPTIONS];
+/** v3's sources plus Kitsu and MediUX, which the renderer accepts and v3 never offered. */
+const SOURCES: readonly (Option & { desc?: string })[] = [
+  ...ARTWORK_OPTIONS,
+  { id: 'kitsu', label: 'Kitsu', desc: msg('Kitsu anime artwork, for anime titles'), field: 'artworkSource#kitsu' },
+  { id: 'mediux', label: 'MediUX', desc: msg('MediUX community sets; needs a MediUX key on the server or your profile'), field: 'artworkSource#mediux' },
+];
+const PER_TYPE: readonly Option[] = [{ id: '', label: msg('Default') }, ...SOURCES.map(({ id, label }) => ({ id, label }))];
 const RANDOM_TEXT: readonly Option[] = [
   { id: 'any', label: msg('Any') }, { id: 'text', label: msg('With text') }, { id: 'textless', label: msg('Textless') },
 ];
@@ -35,7 +41,7 @@ function langLabel(code: string, t: (s: string) => string): string {
 export function ArtworkSection({ mediaType }: { mediaType: MediaType }) {
   const t = useT();
   const { config, update } = useEdit();
-  const sourceDesc = ARTWORK_OPTIONS.find(o => o.id === config.artworkSource)?.desc;
+  const sourceDesc = SOURCES.find(o => o.id === config.artworkSource)?.desc;
   const textDesc = TEXT_PREF_OPTIONS.find(o => o.id === config.textPreference)?.desc;
   // A language set by hand (pt-BR) has to appear in the list or it reads blank.
   const langOptions: readonly Option[] = LANG_OPTIONS.some(o => o.id === config.language) || !config.language
@@ -54,7 +60,7 @@ export function ArtworkSection({ mediaType }: { mediaType: MediaType }) {
     <>
       <Card title={t('Artwork Source')} desc={t('Where the image comes from')}>
         <SetRow label={t('Artwork Source')} hint={sourceDesc ? t(sourceDesc) : undefined}>
-          <SelectCtl k="artworkSource" label={t('Artwork Source')} options={ARTWORK_OPTIONS} />
+          <SelectCtl k="artworkSource" label={t('Artwork Source')} options={SOURCES} />
         </SetRow>
         <SetRow label={t('Per Type Artwork Source')} layout="stack"
           hint={t('Override the source for films, TV or anime. Default follows the source above.')}>
