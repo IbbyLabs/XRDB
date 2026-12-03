@@ -1,0 +1,135 @@
+/* IbbyLabs kit 1.4.2: tokens. Every value is lifted from the ibbylabs.dev v3 site. */
+
+/* The light: two colours the hero screen casts on the wall. Registered so they can cross-fade. */
+@property --la { syntax: '<color>'; inherits: true; initial-value: #f0793e; }
+@property --lb { syntax: '<color>'; inherits: true; initial-value: #5b5bff; }
+
+:root {
+  /* Neutrals */
+  --wall: #0b0a0d;
+  --surface: #131217;
+  --panel: #08070a;
+  --bezel: #121116;
+  --glass-solid: #1d1c22;
+  --scrollbar: #3a3840;
+
+  /* Text */
+  --ink: #f3f1ec;
+  --ink-2: #b9b6b0;
+  --ink-3: #8f8c87;
+  --ink-soft: rgba(243, 241, 236, .82);
+  --ink-quiet: rgba(243, 241, 236, .7);
+  --on-ink: #121116;
+  --on-ink-2: #55525a;
+
+  /* Lines and fills */
+  --hair: rgba(243, 241, 236, .1);
+  --hair-strong: rgba(243, 241, 236, .18);
+  --line-soft: rgba(255, 255, 255, .07);
+  --tint: rgba(255, 255, 255, .09);
+  --tint-hover: rgba(255, 255, 255, .15);
+  --fill-quiet: rgba(255, 255, 255, .05);
+  --fill-tile: rgba(255, 255, 255, .06);
+  --fill-tile-hover: rgba(255, 255, 255, .11);
+
+  /* Signal: fills, then the matching label tints at AA on dark surfaces */
+  --up: #5bd69a;
+  --warn: #f0a93b;
+  --down: #ff6b6b;
+  --up-text: #8ff0bf;
+  --warn-text: #ffcf85;
+  --down-text: #ff9a9a;
+  --gold: #f2c14e;
+  --brand: #8b6cff;
+
+  /* Accent: one slot per project, set by [data-project] below */
+  --accent: var(--brand);
+  --la: #f0793e;
+  --lb: #5b5bff;
+
+  /* Glass, regular variant: floating controls only */
+  --glass-fill: rgba(30, 29, 35, .5);
+  --glass-filter: blur(28px) saturate(150%) brightness(1.06);
+  --glass-rim: linear-gradient(155deg, rgba(255,255,255,.5), rgba(255,255,255,.1) 32%, rgba(255,255,255,.03) 62%, rgba(255,255,255,.22));
+  --glass-shadow:
+    inset 0 1px 1px rgba(255,255,255,.16),
+    inset 0 -10px 18px -14px rgba(255,255,255,.18),
+    0 1px 2px rgba(0,0,0,.35),
+    0 12px 32px -12px rgba(0,0,0,.6);
+  /* Clear lens: the selected bubble inside a glass control */
+  --lens-fill: rgba(255, 255, 255, .12);
+  --lens-filter: blur(1.5px) saturate(190%) brightness(1.35);
+  --lens-shadow: inset 0 1px 1px rgba(255,255,255,.5), inset 0 -6px 10px -6px rgba(255,255,255,.35), 0 4px 12px -4px rgba(0,0,0,.55);
+
+  /* Shadows */
+  --shadow-card: 0 24px 48px -24px rgba(0,0,0,.7);
+
+  /* Type */
+  --display: "Funnel Display", "Funnel Display Fallback", ui-sans-serif, system-ui, sans-serif;
+  --text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Funnel Sans", "Funnel Sans Fallback", system-ui, sans-serif;
+
+  --t-large: clamp(2.875rem, 5.4vw, 5rem);
+  --t-title1: clamp(1.75rem, 2.6vw, 2.25rem);
+  --t-title2: clamp(2.25rem, 4.4vw, 3.75rem);
+  --t-title3: 1.375rem;
+  --t-headline: 1.0625rem;
+  --t-body: 1.0625rem;
+  --t-callout: 1rem;
+  --t-subhead: .9375rem;
+  --t-footnote: .8125rem;
+  --t-caption: .75rem;
+
+  --track-large: -.035em;
+  --track-title1: -.024em;
+  --track-title2: -.032em;
+  --track-title3: -.014em;
+
+  /* Spacing */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px; --s9: 64px; --s10: 96px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --max: 1240px;
+
+  /* Corners. Concentric: outer = inner + inset. */
+  --r-tag: 8px;
+  --r-focus: 10px;
+  --r-glyph: 12px;
+  --r-panel: 20px;
+  --r-control: 22px;
+  --r-button-lg: 25px;
+  --r-card: 28px;
+  --r-row: 32px;
+  --r-bar: calc(var(--r-control) + 6px);
+  --r-pill: 99px;
+
+  /* Motion */
+  --spring: linear(0, 0.0521, 0.1653, 0.2976, 0.4268, 0.5425, 0.6409, 0.7219, 0.7868, 0.838, 0.8778, 0.9084, 0.9317, 0.9493, 0.9625, 0.9724, 0.9797, 0.9852, 0.9892, 0.9921, 0.9943, 0.9958, 0.997, 0.9978, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --dur-press: 100ms;
+  --dur-fade: 200ms;
+  --dur-exit: 220ms;
+  --dur-reveal: 240ms;
+  --dur-spring: 500ms;
+  --dur-light: 900ms;
+  --dur-light-reduced: 300ms;
+
+  /* Focus ring */
+  --focus-width: 2px;
+  --focus-color: var(--ink);
+  --focus-offset: 3px;
+}
+
+/* Project presets. --accent is the project's own colour; --la and --lb are the light its hero casts.
+   Each --accent is the project's colour in the live ibbylabs.dev projects list (--c1). */
+[data-project="ibbylabs"] { --accent: #8b6cff; --la: #f0793e; --lb: #5b5bff; }
+[data-project="xrdb"] { --accent: #f0793e; --la: #f0793e; --lb: #5b5bff; }
+[data-project="watchden"] { --accent: #2ec4b6; --la: #2ec4b6; --lb: #e7a35a; }
+[data-project="watchmuse"] { --accent: #ff5c8a; --la: #ff5c8a; --lb: #ffb547; }
+[data-project="watchbridge"] { --accent: #4ade80; --la: #4ade80; --lb: #22a5f0; }
+[data-project="relay"] { --accent: #fe2c55; --la: #fe2c55; --lb: #25f4ee; }
+[data-project="uptime"] { --accent: #7c8cff; --la: #7c8cff; --lb: #5bd69a; }
+[data-project="subtranslate"] { --accent: #ffd23f; --la: #ffd23f; --lb: #38bdf8; }
+
+@media (prefers-contrast: more) {
+  :root { --ink-2: #dcd9d3; --ink-3: #c2bfb9; --hair: rgba(243,241,236,.3); --hair-strong: rgba(243,241,236,.45); --tint: rgba(255,255,255,.18); }
+}
