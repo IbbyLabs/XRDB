@@ -43,7 +43,8 @@ function tmdbError(t: TFunction, action: 'Search' | 'Shuffle', err: unknown): st
   return search ? t('Search is unavailable (HTTP {status}).', { status }) : t('Shuffle is unavailable (HTTP {status}).', { status });
 }
 
-export function MediaSearch({ mediaId, mediaTitle, onSelect, onError }: MediaSearchProps) {
+/** Title search, shuffle and pins, shared by the classic and v4 configurators. */
+export function useMediaSearch({ mediaId, mediaTitle, onSelect, onError }: MediaSearchProps) {
   const t = useT();
   const uid = useId();
   const [query, setQuery] = useState('');
@@ -218,6 +219,18 @@ export function MediaSearch({ mediaId, mediaTitle, onSelect, onError }: MediaSea
     });
   };
 
+  return {
+    t, uid, query, setQuery, results, open, setOpen, activeIndex, setActiveIndex, searching, shuffling, pins,
+    wrapRef, inputRef, optionId, runSearch, selectResult, onInputKeyDown, shuffle, isPinned, togglePin, unpin,
+  };
+}
+
+export function MediaSearch(props: MediaSearchProps) {
+  const { mediaId, mediaTitle, onSelect } = props;
+  const {
+    t, uid, query, setQuery, results, open, setOpen, activeIndex, setActiveIndex, searching, shuffling, pins,
+    wrapRef, inputRef, optionId, runSearch, selectResult, onInputKeyDown, shuffle, isPinned, togglePin, unpin,
+  } = useMediaSearch(props);
   return (
     <div className="media-search" ref={wrapRef}>
       <div className="media-current">
