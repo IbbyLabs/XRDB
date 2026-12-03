@@ -1,0 +1,10 @@
+{
+  "_about": "Kept for the v4 dev test week and removed before v4 ships. tests/unit/v4-ship-check.test.mjs keeps this list true, and fails while it has entries when XRDB_SHIP_CHECK=1.",
+  "items": [
+    {
+      "what": "The classic v3 configurator at /configurator-classic",
+      "paths": ["web/app/(site)/configurator-classic", "web/app/(site)/layout.tsx", "web/app/styles/globals.css"],
+      "why": "A fallback for testers while v4 is tried out; it is the last page that needs the old globals.css."
+    }
+  ]
+}

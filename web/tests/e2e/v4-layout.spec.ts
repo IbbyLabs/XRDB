@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { mockRenders, openSection } from './v4-helpers';
+import { signInAsAdmin } from './admin-session';
 
 // Layout checks for the v4 configurator at 320, 390 and 1280, filled with the
 // longest values the data allows. Ported from the uptime-status layout test.
@@ -216,6 +217,34 @@ for (const width of WIDTHS) {
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
         await expect(page.locator('[data-field="action:backToPreview"]')).toBeFocused();
+      });
+    }
+  });
+}
+
+// The rest of the site, on the same kit layout.
+const PAGES: { name: string; path: string; ready: string; admin?: boolean }[] = [
+  { name: 'home', path: '/', ready: '.home-hero h1' },
+  { name: 'help', path: '/help', ready: '.prose h2' },
+  { name: 'privacy', path: '/privacy', ready: '.prose h2' },
+  { name: 'api-keys', path: '/integrations', ready: '.pg-head h1' },
+  { name: 'admin-locked', path: '/admin', ready: '.admin-lock-title' },
+  { name: 'admin', path: '/admin', ready: '[role="tablist"]', admin: true },
+  { name: 'not-found', path: '/404.html', ready: '.nf h1' },
+];
+
+for (const width of WIDTHS) {
+  test.describe(`site pages at ${width}px`, () => {
+    for (const p of PAGES) {
+      test(`${p.name} fits, names its controls and clips nothing`, async ({ page }) => {
+        await page.setViewportSize({ width, height: width < 760 ? 844 : 900 });
+        await mockRenders(page);
+        if (p.admin) await signInAsAdmin(page);
+        await page.goto(p.path);
+        await expect(page.locator(p.ready).first()).toBeVisible();
+        await settle(page);
+        await check(page, `${p.name} at ${width}px`);
+        await shot(page, `page-${p.name}-${width}`);
       });
     }
   });

@@ -7,7 +7,7 @@ test.describe('touch layout', () => {
 
   test('standalone secondary links are thumb-sized', async ({ page }) => {
     await page.goto('/');
-    const footerLinks = page.locator('.home-footer-links a');
+    const footerLinks = page.locator('footer .foot-links a');
     await expect(footerLinks.first()).toBeVisible();
 
     for (const box of await footerLinks.evaluateAll(els =>
@@ -33,10 +33,11 @@ test.describe('touch layout', () => {
   });
 });
 
-test('desktop keeps compact footer links', async ({ page }) => {
+test('the footer credits IbbyLabs and links every way to reach the developer', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
-  const h = await page.locator('.home-footer-links a').first()
-    .evaluate(e => e.getBoundingClientRect().height);
-  expect(h).toBeLessThan(44);
+  await expect(page.locator('footer .credit')).toHaveAttribute('href', 'https://ibbylabs.dev');
+  for (const href of ['https://discord.ibbylabs.dev', 'https://dm.ibbylabs.dev', 'https://kofi.ibbylabs.dev']) {
+    await expect(page.locator(`footer .foot-links a[href="${href}"]`)).toHaveCount(1);
+  }
 });
