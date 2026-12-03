@@ -74,7 +74,7 @@ export function TemplateStrip({
 
 // Nuvio centre-crops the 16:9 thumbnail: cards (phone, desktop, TV) cut 4-7% per
 // side, the square list image cuts 22%.
-const NUVIO_INSET_PRESETS = [
+export const NUVIO_INSET_PRESETS = [
   { value: 8, label: msg('Nuvio cards (phone, desktop, TV): 8%') },
   { value: 22, label: msg('Nuvio list: 22%') },
 ] as const;
@@ -116,7 +116,7 @@ function SourceRow({ r, active, failed, onToggle, onLogoError }: {
 }
 
 // Swap id with its neighbour in dir; unchanged when it cannot move.
-function moved(list: string[], id: string, dir: -1 | 1): string[] {
+export function moved(list: string[], id: string, dir: -1 | 1): string[] {
   const i = list.indexOf(id);
   const j = i + dir;
   if (i < 0 || j < 0 || j >= list.length) return list;

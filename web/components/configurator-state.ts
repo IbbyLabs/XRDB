@@ -311,6 +311,18 @@ export function useConfiguratorState() {
     setConfigs(cs => ({ ...cs, [mediaType]: { ...cs[mediaType], [key]: value } }));
   };
 
+  /** An edit to one named surface, for settings the renderer reads from that surface alone. */
+  const updateSurfaceConfig = <K extends keyof ConfigState>(surface: MediaType, key: K, value: ConfigState[K]) => {
+    if (configs[surface][key] === value) return;
+    const now = Date.now();
+    const last = lastEditRef.current;
+    const editKey = `${surface}.${String(key)}`;
+    if (!last || last.key !== editKey || now - last.t > 500) pushHistory(configs);
+    lastEditRef.current = { key: editKey, t: now };
+    setAppliedTemplate(null);
+    setConfigs(cs => ({ ...cs, [surface]: { ...cs[surface], [key]: value } }));
+  };
+
   /** A whole-step change to the surface being edited: one undo step, no coalescing. */
   const mutateSurface = (fn: (cur: ConfigState) => ConfigState) => {
     lastEditRef.current = null;
@@ -445,7 +457,7 @@ export function useConfiguratorState() {
     onPreviewLoad, onPreviewError,
     shareState, shareLook, shareLink,
     canUndo, canRedo, undo, redo,
-    updateConfig, moveRating, toggleRating, toggleBadge, resetSurface, applyTemplate,
+    updateConfig, updateSurfaceConfig, moveRating, toggleRating, toggleBadge, resetSurface, applyTemplate,
     handleLoadPreview, handleLoadConfigs, copyToAllSurfaces, handleMediaSelect,
     applyRenderKey, applyRemember, mediaTypeLabel, otherSurfaceLabels, configKey,
   };

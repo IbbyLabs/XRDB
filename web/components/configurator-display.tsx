@@ -14,7 +14,7 @@ import {
 import { QualityFine, GenreFine, OutlineFine, AggregateFine, AgeFine, ProvidersFine, TitleLogoFine, ReleaseStatusFine, TrendingFine, ScaleOffsetFields, AwardsBorderFields, hasAnyRatingSource } from './configurator-fine';
 
 // TMDB's names for the major services; matching folds variants such as "with Ads".
-const STREAMING_SERVICES = [
+export const STREAMING_SERVICES = [
   'Netflix', 'Amazon Prime Video', 'Disney Plus', 'Max', 'Hulu', 'Apple TV Plus',
   'Paramount Plus', 'Peacock', 'Crunchyroll', 'Starz', 'MGM Plus', 'AMC Plus',
   'Shudder', 'MUBI', 'BritBox', 'Discovery Plus', 'Now TV', 'BBC iPlayer', 'ITVX',

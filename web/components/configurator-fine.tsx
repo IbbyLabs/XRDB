@@ -22,7 +22,7 @@ import { fetchIconPack, isIconUrl } from './icon-pack';
 
 // The sources a vote minimum can act on. The rest either report no count or
 // count reviewing publications, where a minimum means nothing.
-const MIN_VOTE_SOURCES = [
+export const MIN_VOTE_SOURCES = [
   { id: 'imdb', label: 'IMDb' },
   { id: 'letterboxd', label: 'Letterboxd' },
   { id: 'metacriticuser', label: 'Metacritic User' },
@@ -125,7 +125,7 @@ export function NumField({
 }
 
 /** A labelled color field with an "auto/none" reset when a fallback exists. */
-type ScoreStop = { id: number; score: number; color: string };
+export type ScoreStop = { id: number; score: number; color: string };
 
 const STOP_HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
@@ -133,7 +133,7 @@ const STOP_HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
  * The renderer's own rules: comma-separated `score:#hex`, score 0-100, and a
  * part it cannot read is dropped rather than failing the whole string.
  */
-function parseScoreStops(raw: string): { score: number; color: string }[] {
+export function parseScoreStops(raw: string): { score: number; color: string }[] {
   return (raw || '').split(',').flatMap(part => {
     const at = part.indexOf(':');
     if (at < 0) return [];
@@ -145,19 +145,19 @@ function parseScoreStops(raw: string): { score: number; color: string }[] {
   });
 }
 
-function serializeScoreStops(rows: ScoreStop[]): string {
+export function serializeScoreStops(rows: ScoreStop[]): string {
   return rows.map(r => `${Number(r.score.toFixed(2))}:${r.color}`).join(',');
 }
 
 /** The ramp as CSS, which is the same interpolation the renderer does. */
-function stopsGradient(rows: ScoreStop[]): string {
+export function stopsGradient(rows: ScoreStop[]): string {
   const sorted = [...rows].sort((a, b) => a.score - b.score);
   if (sorted.length === 0) return '';
   if (sorted.length === 1) return sorted[0].color;
   return `linear-gradient(to right, ${sorted.map(r => `${r.color} ${r.score}%`).join(', ')})`;
 }
 
-function seedStops(raw: string, start: number) {
+export function seedStops(raw: string, start: number) {
   const parsed = parseScoreStops(raw);
   return {
     rows: parsed.map((s, i) => ({ ...s, id: start + i })),
@@ -691,7 +691,7 @@ export const hasAnyRatingSource = (config: ConfigState) =>
 
 // Of those, the ones whose pills carry no label, so an accent colour has no
 // rail to fill and marks the capsule itself.
-const LABELLESS_PRESENTATIONS: string[] = ['minimal', 'dual-minimal'];
+export const LABELLESS_PRESENTATIONS: string[] = ['minimal', 'dual-minimal'];
 
 // A stored width doubles as an off switch at -1 and a hairline at 0, which a box
 // labelled in pixels does not suggest. The picker names the three states and
@@ -942,7 +942,7 @@ export function RatingBadgesFine({ uid, config, onUpdate }: GroupProps) {
 }
 
 /** The value/fill sources a ring can read, beyond the individual providers. */
-const RING_SOURCE_OPTIONS = [
+export const RING_SOURCE_OPTIONS = [
   { id: 'overall',           label: msg('Overall average') },
   { id: 'critics',           label: msg('Critics average') },
   { id: 'audience',          label: msg('Audience average') },

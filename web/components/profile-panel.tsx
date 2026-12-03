@@ -68,7 +68,7 @@ export interface LoadedProfile {
   keysSet?: string[];
 }
 
-interface ProfilePanelProps {
+export interface ProfilePanelProps {
   configs: SurfaceConfigs;
   mediaType: MediaType;
   mediaId: string;
@@ -84,7 +84,7 @@ interface ProfilePanelProps {
 
 // The providers a profile owner can supply their own credential for. Must stay
 // in step with provider.SupportedKeys on the server.
-const PROVIDER_KEY_FIELDS = [
+export const PROVIDER_KEY_FIELDS = [
   { id: 'tmdb',    label: 'TMDB' },
   { id: 'mdblist', label: 'MDBList' },
   { id: 'omdb',    label: 'OMDb' },
@@ -95,7 +95,8 @@ const PROVIDER_KEY_FIELDS = [
   { id: 'customrating', label: msg('Custom rating URL'), placeholder: 'https://…?id={imdb}&key=…' },
 ] as const satisfies readonly { id: string; label: string; placeholder?: string }[];
 
-export function ProfilePanel({
+/** Sign-in, create, autosave and the rest of a profile session, shared by the classic and v4 configurators. */
+export function useProfile({
   configs, mediaType, mediaId, mediaTitle, loaded, setLoaded, onLoadConfigs, onLoadPreview, flash,
 }: ProfilePanelProps) {
   const t = useT();
@@ -496,6 +497,18 @@ export function ProfilePanel({
     }
   };
 
+  return {
+    t, uid, alias, setAlias, password, setPassword, providerKeys, setProviderKeys, refused, setRefused, busy, setBusy, legacyInput, setLegacyInput, migrating, setMigrating, migrateResult, setMigrateResult, migrateError, setMigrateError, loadKey, setLoadKey, loadPassword, setLoadPassword, unlockPassword, setUnlockPassword, needsPasswordFor, setNeedsPasswordFor, confirmDelete, setConfirmDelete, recents, setRecents, savedSnapshot, setSavedSnapshot, checkpoint, setCheckpoint, locked, reattaching, isDirty, saveError, canRevert, handleRevert, configKey, otherUsernames, sampleUrl, validateAlias, handleCreate, handleLoad, handleMigrate, passwordPromptedRef, promptForPassword, loadedRef, canRefresh, refreshId, newPassword, setNewPassword, handleSetPassword, handleUpdate, reattachedRef, autoSave, handleDelete, handleExport, fileInputRef, handleImportFile,
+  };
+}
+
+export type ProfileSession = ReturnType<typeof useProfile>;
+
+export function ProfilePanel(props: ProfilePanelProps) {
+  const { loaded, setLoaded } = props;
+  const {
+    t, uid, alias, setAlias, password, setPassword, providerKeys, setProviderKeys, busy, legacyInput, setLegacyInput, migrating, migrateResult, migrateError, setMigrateError, loadKey, setLoadKey, loadPassword, setLoadPassword, unlockPassword, setUnlockPassword, needsPasswordFor, confirmDelete, setConfirmDelete, recents, locked, reattaching, isDirty, saveError, canRevert, handleRevert, configKey, otherUsernames, sampleUrl, handleCreate, handleLoad, handleMigrate, newPassword, setNewPassword, handleSetPassword, handleUpdate, handleDelete, handleExport, fileInputRef, handleImportFile,
+  } = useProfile(props);
   // ── Editing an unlocked profile ─────────────────────────────────────────
   if (loaded) {
     return (
