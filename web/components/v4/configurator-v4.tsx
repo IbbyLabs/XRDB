@@ -321,7 +321,7 @@ export function ConfiguratorV4() {
                 <div className="dock-btns">
                   <button type="button" className="btn btn-plain" onClick={() => { s.resetSurface(); s.flash('info', t('{surface} reset to defaults', { surface })); }}
                     data-field="action:resetSurface" title={t('Reset every setting for the {surface} surface', { surface })}>
-                    {t('Reset {surface}', { surface })}
+                    {t('Reset {surface} to Defaults', { surface })}
                   </button>
                   {dockAction}
                   {section.id === 'install' && route !== 'sections'
