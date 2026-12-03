@@ -2,6 +2,19 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.154.3](https://github.com/IbbyLabs/XRDB/compare/v3.154.2...v3.154.3) (2026-12-03)
+
+
+### Fixed
+
+* **ratings:** classify not-found and missing keys on empty badges ([54ed32f](https://github.com/IbbyLabs/XRDB/commit/54ed32f388f9e54d8c458745cc12da2c58bb6cbf))
+* **ratings:** serve expired cached ratings during a source hold-out ([8367552](https://github.com/IbbyLabs/XRDB/commit/8367552dc3f1cd9845a6065907d0b7b7a4af7933))
+
+
+### Documentation
+
+* note that held-out badges show an expired score for 30 days ([9627589](https://github.com/IbbyLabs/XRDB/commit/9627589b0db1eacb2b4e069a2def6955b3f5e564))
+
 ## [3.154.2](https://github.com/IbbyLabs/XRDB/compare/v3.154.1...v3.154.2) (2026-12-02)
 
 
