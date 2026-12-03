@@ -96,6 +96,10 @@ export function ArtworkSection({ mediaType }: { mediaType: MediaType }) {
         <SetRow label={t('Fallback Language')} hint={t('Tried when a title has no artwork in the language above, before English.')}>
           <SelectCtl k="fallbackLanguage" label={t('Fallback Language')} options={FALLBACK_LANGS} />
         </SetRow>
+        <SetRow label={t('Logos: This Country Only')} layout="inline"
+          hint={t('Only use a logo in your language if it was made for your country (the provider country, or the region in the language). Otherwise the fallback language, then English, then a textless logo.')}>
+          <OnOff k="logoCountryOnly" label={t('Logos: This Country Only')} />
+        </SetRow>
         <SetRow label={t('Country')}
           hint={t("Picks regional artwork, the streaming services shown and which region's release date the badge reads. Blank uses the default.")}>
           <input className="input short" data-field="providersCountry" type="text" maxLength={2}

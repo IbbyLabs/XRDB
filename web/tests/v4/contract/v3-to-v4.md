@@ -1,8 +1,8 @@
 # XRDB v3 to v4: where every option lives
 
-Generated from v3-inventory.md by build/mapping.py. **365 of 365 option lines mapped, none unplaced**: 341 the v3 configurator draws, and 24 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json).
+Generated from v3-inventory.md by build/mapping.py. **366 of 366 option lines mapped, none unplaced**: 342 the v3 configurator draws, and 24 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json).
 
-Changes: API 17, Added 7, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 309.
+Changes: API 17, Added 7, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
 
 186 of them are drawn in the mockups (the HTML carries `data-field` with the v3 name, so a test can grep for it). The rest belong to sections that are mapped but not mocked: Ratings, Scores, Quality and Streaming, Output and Profile.
 
@@ -56,6 +56,7 @@ Two defaults conflict between the Go parser and the v3 configurator, ageRating a
 | `episodeArtworkMode` | 4.1 | "Episode artwork" | Artwork | Same |  | configurator.html |
 | `language` | 4.1 | "Language" | Artwork | Same |  | configurator.html |
 | `fallbackLanguage` | 4.1 | "Fallback language" | Artwork | Same |  | configurator.html |
+| `logoCountryOnly` | 4.1 | "Logos: this country only" | Artwork | Same |  | configurator.html |
 | `textPreference` | 4.1 | "Text on poster" | Artwork | Same |  | configurator.html |
 | `backdropAsPoster` | 4.1 | "Use backdrop as poster" | Artwork | Same |  | configurator.html |
 | `backdropLogo` | 4.1 | "Backdrop logo" | Artwork | Same |  | configurator.html |

@@ -1,8 +1,8 @@
 {
   "source": "XRDB v3 configurator (web/components/configurator-*.tsx), inventoried 2026-12-02; server-only entries (section 9) and corrections from the Go code at 49859385, see parity-audit.md",
-  "count": 365,
-  "configKeys": 266,
-  "exposedInV3": 341,
+  "count": 366,
+  "configKeys": 267,
+  "exposedInV3": 342,
   "notExposedInV3": 24,
   "notes": [
     "One entry per option line in v3-inventory.md. id is unique; key is the config key when the option writes one.",
@@ -643,6 +643,21 @@
       "default": "",
       "values": "\"\" None (default) + the 33 languages (no Original)",
       "help": "\"Tried when a title has no artwork in the language above, before English.\""
+    },
+    {
+      "id": "logoCountryOnly",
+      "key": "logoCountryOnly",
+      "kind": "config",
+      "group": "4.1 Artwork",
+      "type": "toggle",
+      "label": "Logos: This Country Only",
+      "labelSource": "v4",
+      "v3Label": "Logos: this country only",
+      "scope": "surface",
+      "exposedInV3": true,
+      "default": false,
+      "values": "default off",
+      "help": "\"Only use a logo in your language if it was made for your country (the provider country, or the region in the language). Otherwise the fallback language, then English, then a textless logo.\" (FR-249)"
     },
     {
       "id": "textPreference",
