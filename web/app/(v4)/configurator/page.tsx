@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import { ConfiguratorV4 } from '@/components/v4/configurator-v4';
+import { SectionSkeleton } from '@/components/v4/section-skeleton';
 import { DEFAULT_MEDIA_ID, defaultPreviewPayload } from '@/components/configurator-types';
 import { renderPath } from '@/lib/api';
 import type { Metadata } from 'next';
@@ -21,7 +23,9 @@ export default function ConfiguratorPage() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: PRELOAD }} />
-      <ConfiguratorV4 />
+      <Suspense fallback={<SectionSkeleton />}>
+        <ConfiguratorV4 />
+      </Suspense>
     </>
   );
 }

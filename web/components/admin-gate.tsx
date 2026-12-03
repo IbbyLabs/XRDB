@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect, useId } from 'react';
 import { Lock } from 'lucide-react';
 import { adminAccessStatus } from '@/lib/api';
@@ -50,30 +51,30 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
 
   if (state === 'checking') {
     return (
-      <div className="page-inner" aria-busy="true">
-        <div className="skeleton" style={{ height: '2rem', width: '12rem', marginBottom: 'var(--sp-4)' }} />
-        <div className="skeleton" style={{ height: '10rem' }} />
+      <div className="pg" aria-busy="true">
+        <div className="sk-block" style={{ height: '2rem', width: '12rem', marginBottom: 'var(--s4)' }} />
+        <div className="sk-block" style={{ height: '10rem' }} />
       </div>
     );
   }
 
   return (
-    <div className="page-inner admin-lock">
+    <div className="pg admin-lock">
       <div className="panel admin-lock-panel">
         <div className="panel-body admin-lock-body">
-          <Lock size={20} aria-hidden style={{ color: 'var(--muted)' }} />
-          <h1 className="admin-lock-title">{t('Admin access')}</h1>
-          <p className="hint" style={{ marginTop: 0, textAlign: 'center' }}>
+          <Lock size={20} aria-hidden style={{ color: 'var(--ink-3)' }} />
+          <h1 className="admin-lock-title">{t('Admin Access')}</h1>
+          <p className="hint" >
             {t('This area is for the instance owner. Enter the admin key')}
             {' '}(<code>XRDB_ADMIN_KEY</code>){' '}{t('configured on the server.')}
           </p>
-          <p className="hint" style={{ marginTop: 0, textAlign: 'center' }}>
+          <p className="hint" >
             {t('Looking to use your own API keys? You do not need this. Open the')}{' '}
-            <a href="/configurator?tab=profile">{t('configurator')}</a>
+            <Link href="/configurator?s=profile">{t('configurator')}</Link>
             {t(', load your profile and set them there — a profile needs a password first.')}
           </p>
           <div className="field" style={{ width: '100%' }}>
-            <label className="label" htmlFor={`${uid}-key`}>{t('Admin key')}</label>
+            <label className="label" htmlFor={`${uid}-key`}>{t('Admin Key')}</label>
             <input
               id={`${uid}-key`}
               className="input"
@@ -87,7 +88,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
             {error && <span className="hint hint-error" role="alert">{error}</span>}
           </div>
           <button
-            className="btn btn-primary"
+            className="btn btn-ink"
             style={{ width: '100%' }}
             onClick={handleUnlock}
             disabled={verifying || !key.trim()}

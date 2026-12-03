@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { browserPosterLang, useT } from '@/lib/i18n';
 import { copyText } from '@/lib/clipboard';
 import { useInstanceFeatures } from '@/lib/instance-features';
@@ -11,6 +12,7 @@ import { EditContext, OnOff } from './controls';
 import { Icon } from './icons';
 import { KEY_SECTIONS } from './option-map';
 import { Preview } from './preview';
+import { SectionSkeleton } from './section-skeleton';
 import { ArtworkSection } from './section-artwork';
 import { BadgesSection } from './section-badges';
 import { InstallSection } from './section-install';
@@ -60,16 +62,6 @@ function changedCount(cur: ConfigState, base: ConfigState): number {
   return (Object.keys(cur) as (keyof ConfigState)[]).filter(k => !sameConfigValue(cur[k], base[k])).length;
 }
 
-function SectionSkeleton() {
-  return (
-    <div className="sec-sk" role="status" aria-label="Loading">
-      <span className="sk-block" style={{ width: '38%', height: 40 }} />
-      <span className="sk-block" style={{ width: '72%', height: 14 }} />
-      {[0, 1, 2].map(i => <span key={i} className="sk-block sk-card" />)}
-    </div>
-  );
-}
-
 function Toast({ s }: { s: ConfiguratorState }) {
   const t = useT();
   if (!s.notice) return null;
@@ -103,11 +95,15 @@ export function ConfiguratorV4() {
   const focusHeading = useRef(false);
   const [dockCopy, setDockCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
 
+  // The section follows the URL: a nav link, Back and Forward all change it.
+  const search = useSearchParams().toString();
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     setRoute(readRoute());
     setRouted(true);
     /* eslint-enable react-hooks/set-state-in-effect */
+  }, [search]);
+  useEffect(() => {
     const onPop = () => setRoute(readRoute());
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);

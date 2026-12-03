@@ -149,14 +149,14 @@ function Notice({
   const t = useT();
   return (
     <div
-      className={`notice notice-${type}`}
+      className={`notice flat ${type === 'error' ? 'down' : type === 'success' ? 'ok' : 'info'}`}
       role={type === 'error' ? 'alert' : 'status'}
       aria-live={type === 'error' ? 'assertive' : 'polite'}
     >
       {type === 'error' ? <AlertCircle size={14} aria-hidden /> : <Check size={14} aria-hidden />}
       <span style={{ flex: 1 }}>{message}</span>
       {actionLabel && onAction && (
-        <button onClick={onAction} className="btn btn-ghost btn-sm">
+        <button onClick={onAction} className="btn btn-tint">
           {actionLabel}
         </button>
       )}
@@ -211,7 +211,7 @@ function KeyRow({
         {isSet && <span className="sr-only"> {t('(configured)')}</span>}
       </label>
       {keyDef.hint && <span className="hint" style={{ marginTop: 0 }}>{t(keyDef.hint)}</span>}
-      <div className="key-row" style={{ marginTop: 'var(--sp-1)' }}>
+      <div className="key-row" style={{ marginTop: 'var(--s1)' }}>
         <div className="key-input-wrap">
           <input
             id={uid}
@@ -240,7 +240,7 @@ function KeyRow({
           </button>
         </div>
         <button
-          className="btn btn-primary"
+          className="btn btn-ink"
           onClick={handleSave}
           disabled={saving || !value.trim()}
           style={{ flexShrink: 0 }}
@@ -251,7 +251,7 @@ function KeyRow({
             success and change nothing. */}
         {isSet && !fromEnv && (
           <button
-            className={`btn${confirmDelete ? ' btn-danger' : ' btn-ghost'}`}
+            className={`btn${confirmDelete ? ' btn-danger' : ' btn-tint'}`}
             onClick={async () => {
               if (deleting) return;
               // First click arms the confirm so a stray click can't wipe a key
@@ -273,7 +273,7 @@ function KeyRow({
         )}
       </div>
       {fromEnv && (
-        <span className="hint" style={{ marginTop: 'var(--sp-1)' }}>
+        <span className="hint" style={{ marginTop: 'var(--s1)' }}>
           {t('Set in the environment. Change it where the environment is defined, or save a value here to override it.')}
         </span>
       )}
@@ -487,7 +487,7 @@ export function IntegrationsClient({ embedded = false }: { embedded?: boolean } 
   ).length;
 
   return (
-    <div className={embedded ? '' : 'page-inner'} style={embedded ? undefined : { maxWidth: '920px' }}>
+    <div className={embedded ? '' : 'pg'} style={embedded ? undefined : { maxWidth: '920px' }}>
       {!embedded && (
         <div className="page-head">
           <h1 className="page-title">{t('Integrations')}</h1>
@@ -499,7 +499,7 @@ export function IntegrationsClient({ embedded = false }: { embedded?: boolean } 
       )}
 
       {!loading && !settingsLoadFailed && !settingsUnauthorized && showTmdbPrompt && !tmdbConfigured && (
-        <div style={{ marginBottom: 'var(--sp-4)' }}>
+        <div style={{ marginBottom: 'var(--s4)' }}>
           <Notice
             type="info"
             message={t('Shuffle and search need TMDB. Add that key first so the rest of the app works out of the box.')}
@@ -511,7 +511,7 @@ export function IntegrationsClient({ embedded = false }: { embedded?: boolean } 
       )}
 
       {notice && (
-        <div style={{ marginBottom: 'var(--sp-4)' }}>
+        <div style={{ marginBottom: 'var(--s4)' }}>
           <Notice {...notice} onDismiss={() => setNotice(null)} />
         </div>
       )}
@@ -519,7 +519,7 @@ export function IntegrationsClient({ embedded = false }: { embedded?: boolean } 
       {loading ? (
         <div className="provider-list" aria-busy="true">
           {[0, 1, 2, 3, 4, 5].map(i => (
-            <div key={i} className="skeleton" style={{ height: '3.6rem', borderRadius: 'var(--radius-lg)' }} />
+            <div key={i} className="sk-block" style={{ height: '3.6rem', borderRadius: 'var(--r-panel)' }} />
           ))}
         </div>
       ) : (

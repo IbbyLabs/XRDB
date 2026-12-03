@@ -3,7 +3,7 @@
 /* ── Chrome ─────────────────────────────────────────────────────────── */
 .brand-glyph { width: 30px; height: 30px; border-radius: 9px; background: color-mix(in oklab, var(--accent) 22%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent); }
 .brand-glyph svg { width: 18px; height: 18px; }
-.v4-foot { display: grid; gap: var(--s3); }
+.v4-foot { display: grid; justify-content: stretch; align-items: start; gap: var(--s3); }
 .v4-foot .foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
 .v4-foot .attrib { font-size: var(--t-footnote); color: var(--ink-3); max-width: 80ch; text-wrap: pretty; }
 .v4-foot .attrib a { color: var(--ink-2); }

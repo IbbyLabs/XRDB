@@ -25,10 +25,10 @@ export function sourceCounts(s: SourceHealthRow): SourceCounts {
 
 function status(t: TFunction, s: SourceHealthRow): { text: string; tone: string } {
   if (s.coolingOff) return { text: t('Cooling off'), tone: 'var(--warn)' };
-  if (s.failing) return { text: t('Failing'), tone: 'var(--err)' };
+  if (s.failing) return { text: t('Failing'), tone: 'var(--down-text)' };
   if (!s.healthy) return { text: t('Recent failure'), tone: 'var(--warn)' };
   if (s.consecutiveUncounted > 0) return { text: t('Unclassified answers'), tone: 'var(--warn)' };
-  return { text: t('Healthy'), tone: 'var(--ok)' };
+  return { text: t('Healthy'), tone: 'var(--up-text)' };
 }
 
 function pct(rate: number | null): string {
@@ -74,7 +74,7 @@ export function SourcesPanel({ data }: { data: SourcesResponse }) {
 
       <div className="admin-section">
         <div className="panel panel-table" style={{ overflowX: 'auto' }}>
-          <table className="table">
+          <table className="data">
             <thead>
               <tr>
                 <th scope="col">{t('Source')}</th>
@@ -110,7 +110,7 @@ export function SourcesPanel({ data }: { data: SourcesResponse }) {
         </div>
       </div>
 
-      <p className="page-sub" style={{ margin: 'var(--sp-2) 0 0' }}>
+      <p className="page-sub" style={{ margin: 'var(--s2) 0 0' }}>
         {t('Counts run from when this process started. Success is answers the source gave, empty ones included, out of every request counting unclassified answers, so a source refusing with a status nothing recognises reads low rather than perfect. Timeouts are split out of failures; other failures are errors, 5xx and rate limits. Cut off is fetches our own ratings deadline stopped waiting for; it lands on every source still in flight, so the slow one stands out by count, and it is not in the success rate. Hover a status for the last error.')}
       </p>
     </div>
