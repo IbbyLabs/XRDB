@@ -2,6 +2,13 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.155.0](https://github.com/IbbyLabs/XRDB/compare/v3.154.3...v3.155.0) (2026-12-03)
+
+
+### Added
+
+* **logos:** prefer the requested country, add logoCountryOnly (FR-249) ([f3a2bd3](https://github.com/IbbyLabs/XRDB/commit/f3a2bd3f1c84e3246e775bd52923bd8341a1a26d))
+
 ## [3.154.3](https://github.com/IbbyLabs/XRDB/compare/v3.154.2...v3.154.3) (2026-12-03)
 
 
