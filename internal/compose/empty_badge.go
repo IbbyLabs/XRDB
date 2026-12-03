@@ -14,6 +14,7 @@ import (
 // Why a source left its badge empty on a render, logged as empty_reason.
 const (
 	emptyNoRating       = "no_rating"
+	emptyNotConfigured  = "not_configured"
 	emptyHeldOutExpired = "held_out_expired"
 	emptyHeldOutNever   = "held_out_never"
 	emptyError          = "error"
@@ -33,6 +34,12 @@ func (p *Pipeline) emptyBadgeReason(ctx context.Context, prov provider.Provider,
 	}
 	if isRatingsTimeout(err) {
 		return emptyTimeout
+	}
+	if errors.Is(err, provider.ErrNotConfigured) {
+		return emptyNotConfigured
+	}
+	if provider.IsNotFound(err) {
+		return emptyNoRating
 	}
 	gate := provider.HoldOutGate(err)
 	if gate == "" || gate == provider.GateUpstreamRefusal {
@@ -80,6 +87,9 @@ func (p *Pipeline) logEmptyBadge(ctx context.Context, source, mediaID, reason st
 		"empty_reason", reason, "outcome", outcomeEmpty}
 	if gate := provider.HoldOutGate(err); gate != "" {
 		attrs = append(attrs, "gate", gate)
+	}
+	if reason == emptyError {
+		attrs = append(attrs, "error", provider.ErrorSummary(err))
 	}
 	p.log().InfoContext(ctx, "A rating badge is left empty", attrs...)
 }

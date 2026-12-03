@@ -160,7 +160,7 @@ func (t *TMDB) Fetch(ctx context.Context, mediaType, id string) (*MediaMeta, err
 func (t *TMDB) FetchArtwork(ctx context.Context, mediaType, id string, opts ArtworkOptions) (*MediaMeta, error) {
 	apiKey, readToken := t.credentials(ctx)
 	if apiKey == "" && readToken == "" {
-		return nil, fmt.Errorf("tmdb: no api key or read token configured")
+		return nil, fmt.Errorf("tmdb: no api key or read token configured: %w", ErrNotConfigured)
 	}
 	// resolve IMDb ID → TMDB ID if needed
 	tmdbID, resolvedType, guessed, stated, err := t.resolveID(ctx, mediaType, id)
@@ -639,7 +639,7 @@ type EpisodeInfo struct {
 func (t *TMDB) FetchEpisode(ctx context.Context, seriesID string, season, episode int, opts ArtworkOptions) (*EpisodeInfo, error) {
 	apiKey, readToken := t.credentials(ctx)
 	if apiKey == "" && readToken == "" {
-		return nil, fmt.Errorf("tmdb: no api key or read token configured")
+		return nil, fmt.Errorf("tmdb: no api key or read token configured: %w", ErrNotConfigured)
 	}
 	tmdbID, _, _, _, err := t.resolveID(ctx, "series", seriesID)
 	if err != nil {

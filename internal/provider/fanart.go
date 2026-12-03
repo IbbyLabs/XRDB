@@ -85,7 +85,7 @@ func (f *Fanart) Fetch(ctx context.Context, mediaType, id string) (*MediaMeta, e
 // requested language when available.
 func (f *Fanart) FetchArtwork(ctx context.Context, mediaType, id string, opts ArtworkOptions) (*MediaMeta, error) {
 	if f.cred(ctx) == "" {
-		return nil, fmt.Errorf("fanart: no api key configured")
+		return nil, fmt.Errorf("fanart: no api key configured: %w", ErrNotConfigured)
 	}
 
 	raw, err := f.fetchRecord(ctx, mediaType, id)

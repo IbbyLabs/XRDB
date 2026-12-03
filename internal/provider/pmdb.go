@@ -135,7 +135,7 @@ func (p *PMDB) AppliesTo(_ context.Context, _, id string) bool { return isIMDbTi
 func (p *PMDB) Fetch(ctx context.Context, mediaType, id string) (*MediaMeta, error) {
 	key := p.cred(ctx)
 	if key == "" {
-		return nil, fmt.Errorf("pmdb: no api key configured")
+		return nil, fmt.Errorf("pmdb: no api key configured: %w", ErrNotConfigured)
 	}
 	if !isIMDbTitleOnly(id) {
 		return nil, fmt.Errorf("pmdb: only IMDb tt-IDs are supported, got %q: %w", id, ErrNotApplicable)

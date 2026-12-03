@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,10 +155,74 @@ func TestFailedFetchReasons(t *testing.T) {
 		{fmt.Errorf("imdb: %w", context.DeadlineExceeded), emptyTimeout},
 		{errRatingsStageDeadline, emptyTimeout},
 		{fmt.Errorf("imdb: %w", provider.ErrPacerBacklog), emptyHeldOutNever},
+		{provider.HTTPFault("imdb", 404), emptyNoRating},
+		{provider.HTTPFault("imdb", 500), emptyError},
+		{fmt.Errorf("imdb: no api key configured: %w", provider.ErrNotConfigured), emptyNotConfigured},
+		{fmt.Errorf("tmdb: %w", provider.ErrEpisodeNotFound), emptyNoRating},
 	}
 	for _, tc := range cases {
 		if got := p.emptyBadgeReason(context.Background(), prov, req, nil, tc.err); got != tc.want {
 			t.Errorf("%v: reason = %q, want %q", tc.err, got, tc.want)
 		}
+	}
+}
+
+func TestMediUXErrorReasons(t *testing.T) {
+	p := &Pipeline{ratings: newRatingsCache(time.Hour, nil)}
+	req := Request{ContentType: "movie", MediaID: "tt1"}
+	cases := []struct {
+		name  string
+		token string
+		id    string
+		want  string
+	}{
+		{"no token", "", "603", emptyNotConfigured},
+		{"not a TMDB id", "token", "tt1", emptyNoRating},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			prov := provider.NewMediUX(tc.token)
+			_, err := prov.Fetch(context.Background(), "movie", tc.id)
+			if err == nil {
+				t.Fatal("setup: MediUX answered")
+			}
+			if got := p.emptyBadgeReason(context.Background(), prov, req, nil, err); got != tc.want {
+				t.Errorf("%v: reason = %q, want %q", err, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestEmptyBadgeLineCarriesARedactedErrorOnlyForFaults(t *testing.T) {
+	cases := []struct {
+		name      string
+		reason    string
+		err       error
+		wantError bool
+	}{
+		{"fault", emptyError, errors.New(`imdb: Get "https://api.example.com/v1?apikey=s3cret": dial tcp: refused`), true},
+		{"not found", emptyNoRating, provider.HTTPFault("imdb", 404), false},
+		{"not configured", emptyNotConfigured, fmt.Errorf("imdb: %w", provider.ErrNotConfigured), false},
+		{"timeout", emptyTimeout, context.DeadlineExceeded, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			p := &Pipeline{logger: slog.New(slog.NewJSONHandler(&buf, nil))}
+
+			p.logEmptyBadge(context.Background(), "imdb", "tt1", tc.reason, tc.err)
+
+			empty := emptyLines(logLinesFrom(t, &buf))
+			if len(empty) != 1 {
+				t.Fatalf("%d empty-badge lines, want 1", len(empty))
+			}
+			got, ok := empty[0]["error"].(string)
+			if ok != tc.wantError {
+				t.Fatalf("error attribute present = %v, want %v", ok, tc.wantError)
+			}
+			if ok && (strings.Contains(got, "s3cret") || strings.Contains(got, "apikey") || got == "") {
+				t.Errorf("error attribute = %q, want a redacted summary", got)
+			}
+		})
 	}
 }

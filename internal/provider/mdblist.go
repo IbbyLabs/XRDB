@@ -126,7 +126,7 @@ func (m *MDBList) AppliesTo(_ context.Context, _, id string) bool { return isIMD
 // Returns an error (not a fatal failure) when the ID is not an IMDb tt-ID.
 func (m *MDBList) Fetch(ctx context.Context, mediaType, id string) (*MediaMeta, error) {
 	if m.key(ctx) == "" {
-		return nil, fmt.Errorf("mdblist: no api key configured")
+		return nil, fmt.Errorf("mdblist: no api key configured: %w", ErrNotConfigured)
 	}
 	if !isIMDbTitleOnly(id) {
 		return nil, fmt.Errorf("mdblist: requires imdb tt-id, got %q: %w", id, ErrNotApplicable)

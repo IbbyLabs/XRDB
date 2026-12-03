@@ -77,7 +77,7 @@ func (o *OMDB) AppliesTo(_ context.Context, _, id string) bool { return isIMDbTi
 // Only IMDb tt-IDs are supported; numeric IDs are not resolved.
 func (o *OMDB) Fetch(ctx context.Context, mediaType, id string) (*MediaMeta, error) {
 	if o.cred(ctx) == "" {
-		return nil, fmt.Errorf("omdb: no api key configured")
+		return nil, fmt.Errorf("omdb: no api key configured: %w", ErrNotConfigured)
 	}
 	if !isIMDbTitleOnly(id) {
 		return nil, fmt.Errorf("omdb: only IMDb tt-IDs are supported, got %q: %w", id, ErrNotApplicable)
