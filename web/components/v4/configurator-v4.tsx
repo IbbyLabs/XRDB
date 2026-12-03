@@ -336,7 +336,7 @@ export function ConfiguratorV4() {
 
           {!narrow && (
             <aside className="pv-col" aria-label={t('Live preview')}>
-              <Preview s={s} onOpenInstall={() => goTo('install')} />
+              <Preview s={s} onOpenInstall={() => goTo('install')} revertAll={pr.handleRevert} canRevertAll={pr.canRevert} />
             </aside>
           )}
         </div>
@@ -352,7 +352,7 @@ export function ConfiguratorV4() {
                 </button>
               </div>
               <div className="sheet-body">
-                <Preview s={s} inSheet onOpenInstall={() => goTo('install')} />
+                <Preview s={s} inSheet onOpenInstall={() => goTo('install')} revertAll={pr.handleRevert} canRevertAll={pr.canRevert} />
               </div>
             </div>
           </>

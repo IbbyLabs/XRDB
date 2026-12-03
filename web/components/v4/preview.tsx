@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { MEDIA_TYPES, SIZE_OPTIONS } from '../configurator-types';
 import { EPISODE_ID_RE, type ConfiguratorState } from '../configurator-state';
@@ -186,7 +186,47 @@ function Nuvio({ s }: { s: ConfiguratorState }) {
   );
 }
 
-export function Preview({ s, onOpenInstall, inSheet }: { s: ConfiguratorState; onOpenInstall: () => void; inSheet?: boolean }) {
+/**
+ * Undo. Holding it, right-clicking it or Shift-clicking it undoes every change
+ * since the loaded profile was opened, and the toast that confirms it offers Undo.
+ */
+function UndoButton({ s, revertAll, canRevertAll }: { s: ConfiguratorState; revertAll?: () => void; canRevertAll: boolean }) {
+  const t = useT();
+  const hintId = useId();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  const all = () => {
+    held.current = true;
+    if (canRevertAll && revertAll) revertAll();
+    else s.flash('info', t('Nothing to undo since this profile was opened.'));
+  };
+  const hint = canRevertAll ? t('Hold, right-click or Shift-click to undo every change since this profile was opened.') : '';
+  return (
+    <span data-field="action:revert" className="undo-hold">
+      <button type="button" className="icon-btn tint" data-field="action:undo" aria-label={t('Undo')} aria-describedby={hint ? hintId : undefined}
+        title={canRevertAll ? `${t('Undo the last change')}. ${hint}` : t('Undo the last change')}
+        disabled={!s.canUndo && !canRevertAll}
+        onPointerDown={e => { if (e.button !== 0) return; held.current = false; clear(); timer.current = setTimeout(all, 600); }}
+        onPointerUp={clear} onPointerLeave={clear} onPointerCancel={clear}
+        onContextMenu={e => { e.preventDefault(); clear(); all(); }}
+        onClick={e => {
+          if (held.current) { held.current = false; return; }
+          if (e.shiftKey) { all(); held.current = false; return; }
+          if (s.canUndo) s.undo();
+          else s.flash('info', hint);
+        }}>
+        <Icon name="i-undo" />
+      </button>
+      {hint && <span id={hintId} className="sr">{hint}</span>}
+    </span>
+  );
+}
+
+export function Preview({ s, onOpenInstall, inSheet, revertAll, canRevertAll = false }: {
+  s: ConfiguratorState; onOpenInstall: () => void; inSheet?: boolean; revertAll?: () => void; canRevertAll?: boolean;
+}) {
   const t = useT();
   const surface = MEDIA_TYPES.find(m => m.id === s.mediaType);
   const size = SIZE_OPTIONS.find(o => o.id === s.config.size)?.label ?? s.config.size;
@@ -212,8 +252,7 @@ export function Preview({ s, onOpenInstall, inSheet }: { s: ConfiguratorState; o
           <span aria-live="polite">{s.shareState === 'copied' ? t('Link Copied') : s.shareState === 'failed' ? t('Copy Failed') : t('Share This Look')}</span>
         </button>
         <span className="ur">
-        <button type="button" className="icon-btn tint" onClick={s.undo} disabled={!s.canUndo}
-          aria-label={t('Undo')} title={t('Undo the last change')} data-field="action:undo"><Icon name="i-undo" /></button>
+        <UndoButton s={s} revertAll={revertAll} canRevertAll={canRevertAll} />
         <button type="button" className="icon-btn tint" onClick={s.redo} disabled={!s.canRedo}
           aria-label={t('Redo')} title={t('Redo')} data-field="action:redo"><Icon name="i-redo" /></button>
         </span>

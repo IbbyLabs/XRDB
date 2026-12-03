@@ -118,10 +118,6 @@ function SignedIn({ pr, s }: { pr: ProfileSession; s: ConfiguratorState }) {
             <h2 id="signed-head" className="wrap-any">{name}</h2>
             <p>{t('Changes save as you edit. Only artwork links with config={key} change.', { key: pr.configKey })}</p>
           </div>
-          {pr.canRevert && (
-            <button type="button" className="btn btn-tint" onClick={pr.handleRevert} disabled={pr.busy} data-field="action:revert"
-              title={t('Put the settings back to how they were when you opened this profile')}>{t('Revert Changes')}</button>
-          )}
         </div>
         {pr.locked && (
           <form className="set stack" onSubmit={e => { e.preventDefault(); if (pr.unlockPassword) s.setLoadedProfile({ ...loaded, password: pr.unlockPassword }); pr.setUnlockPassword(''); }}>

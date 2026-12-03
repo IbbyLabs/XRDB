@@ -224,6 +224,8 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .pv-acts .btn svg { width: 16px; height: 16px; }
 .pv-acts .btn.is-copied { color: var(--up-text); }
 .pv-acts .ur { display: inline-flex; gap: 2px; margin-left: auto; }
+.undo-hold { display: inline-flex; }
+.undo-hold .icon-btn { -webkit-touch-callout: none; user-select: none; }
 .pv-acts a[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 .pv-find { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
 .pv-find > * { min-width: 0; }
