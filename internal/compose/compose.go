@@ -2504,6 +2504,7 @@ func (p *Pipeline) fetchSourceImageAndMeta(ctx context.Context, req Request) (_ 
 	opts := provider.ArtworkOptions{
 		Language:           req.Config.Language,
 		FallbackLanguage:   req.Config.FallbackLanguage,
+		LogoCountryOnly:    req.Config.LogoCountryOnly,
 		TextPreference:     string(req.Config.TextPreference),
 		Size:               string(req.Config.Size),
 		RandomText:         req.Config.RandomPosterText,

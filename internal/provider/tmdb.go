@@ -897,9 +897,16 @@ func (t *TMDB) fetchByTMDBID(ctx context.Context, mediaType, id string, opts Art
 		meta.BackdropURL = tmdbImageBase + backdropRes + backdropPath
 		meta.BackdropHasTitle = pathHasLanguage(result.Images.Backdrops, backdropPath)
 	}
-	// Logos never use the random text/quality filters.
-	if logoPath := selectImagePath(result.Images.Logos, "", lang, ArtworkOptions{FallbackLanguage: opts.FallbackLanguage}); logoPath != "" {
+	if logoPath := selectImagePath(result.Images.Logos, "", lang, logoSelectionOptions(opts)); logoPath != "" {
 		meta.LogoURL = tmdbImageBase + "/w780" + logoPath
+		t.log().DebugContext(ctx, "Selected a TMDB logo",
+			"media_type", mediaType, "tmdb_id", id, "language", lang,
+			"country", countryOfPath(result.Images.Logos, logoPath),
+			"requested_country", artworkRegion(opts), "country_only", opts.LogoCountryOnly)
+	} else if opts.LogoCountryOnly && len(result.Images.Logos) > 0 {
+		t.log().DebugContext(ctx, "No TMDB logo matched the requested country, language or fallbacks",
+			"media_type", mediaType, "tmdb_id", id, "language", lang,
+			"requested_country", artworkRegion(opts), "logos", len(result.Images.Logos))
 	}
 	if result.VoteAverage > 0 {
 		meta.Ratings = []Rating{{
@@ -1063,8 +1070,8 @@ type tmdbImage struct {
 	Iso639   *string `json:"iso_639_1"`
 	// Iso3166 is the country the artwork was published for. TMDB sets it on
 	// every image that carries a language, and four languages commonly span
-	// two countries (es ES/MX, pt BR/PT, zh CN/HK/TW, fr CA/FR). Nothing
-	// selects on it; it is decoded so a delivered country can be reported.
+	// two countries (es ES/MX, pt BR/PT, zh CN/HK/TW, fr CA/FR). Selection
+	// prefers the requested country within a language.
 	Iso3166     *string `json:"iso_3166_1"`
 	VoteAverage float64 `json:"vote_average"`
 	VoteCount   int     `json:"vote_count"`
@@ -1142,8 +1149,35 @@ func selectImagePath(images []tmdbImage, defaultPath, lang string, opts ArtworkO
 	// titles, no image carries a country without a language, so a textless image
 	// has neither and never reaches this comparison.
 	region := artworkRegion(opts)
-	inLangAndRegion := func(img tmdbImage) bool {
-		return inLang(img) && img.Iso3166 != nil && strings.EqualFold(*img.Iso3166, region)
+	inRegion := func(img tmdbImage) bool {
+		return region != "" && img.Iso3166 != nil && strings.EqualFold(*img.Iso3166, region)
+	}
+	inLangAndRegion := func(img tmdbImage) bool { return inLang(img) && inRegion(img) }
+
+	// Country-only drops the requested language's art from other countries, then
+	// tries the fallback language, English and textless art. Without a country it
+	// has nothing to match and selection runs as usual.
+	if opts.countryOnly && region != "" && lang != "" {
+		bestIn := func(l string) string {
+			if p := bestBy(func(img tmdbImage) bool { return langOf(img) == l && inRegion(img) }); p != "" {
+				return p
+			}
+			return bestBy(func(img tmdbImage) bool { return langOf(img) == l })
+		}
+		if p := bestBy(inLangAndRegion); p != "" {
+			return p
+		}
+		if fb := imageLanguageOf(opts.FallbackLanguage); fb != "" && fb != lang {
+			if p := bestIn(fb); p != "" {
+				return p
+			}
+		}
+		if lang != "en" {
+			if p := bestIn("en"); p != "" {
+				return p
+			}
+		}
+		return bestBy(textless)
 	}
 
 	switch pref {
@@ -1249,6 +1283,9 @@ func selectImagePath(images []tmdbImage, defaultPath, lang string, opts ArtworkO
 	// an English title; the language still has to be honoured here, including
 	// "en", which the guard above deliberately skips.
 	if lang != "" {
+		if p := bestBy(inLangAndRegion); p != "" {
+			return p
+		}
 		if p := bestBy(inLang); p != "" {
 			return p
 		}

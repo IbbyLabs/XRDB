@@ -672,6 +672,7 @@ export interface ConfigState {
   logoBackground: string; // 'transparent' | 'dark'
   episodeArtworkMode: string; // 'still' | 'series' | 'streaming' (thumbnail/backdrop episodes)
   fallbackLanguage: string; // '' = none
+  logoCountryOnly: boolean; // logos in the language must match the country
   ratingsMovie: string[];
   ratingsSeries: string[];
   ratingsAnime: string[];
@@ -941,6 +942,7 @@ export const DEFAULT_CONFIG: ConfigState = {
   logoBackground: 'transparent',
   episodeArtworkMode: 'still',
   fallbackLanguage: '',
+  logoCountryOnly: false,
   ratingsMovie: [],
   ratingsSeries: [],
   ratingsAnime: [],

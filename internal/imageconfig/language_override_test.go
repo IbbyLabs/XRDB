@@ -112,3 +112,22 @@ func TestParseAcceptsOnlyTwoLetterProvidersCountry(t *testing.T) {
 		}
 	}
 }
+
+func TestLogoCountryOnlyParsesAndDefaultsOff(t *testing.T) {
+	if Default().LogoCountryOnly {
+		t.Error("logoCountryOnly defaults on")
+	}
+	cfg := Parse(json.RawMessage(`{"logoCountryOnly":true}`))
+	if !cfg.LogoCountryOnly {
+		t.Error("logoCountryOnly true was not kept")
+	}
+	if len(cfg.Legacy) != 0 {
+		t.Errorf("logoCountryOnly leaked to Legacy: %v", cfg.Legacy)
+	}
+	if CacheKey(cfg) == CacheKey(Default()) {
+		t.Error("logoCountryOnly did not change the cache key")
+	}
+	if Parse(json.RawMessage(`{"logoCountryOnly":"yes"}`)).LogoCountryOnly {
+		t.Error("a non-boolean logoCountryOnly was accepted")
+	}
+}
