@@ -8,7 +8,7 @@ import { mockRenders, openSection } from './v4-helpers';
 // control that writes on mount, clamps, or drops a key it does not know fails.
 
 const SURFACES = ['Poster', 'Backdrop', 'Thumbnail', 'Logo'];
-const BUILT = ['start', 'artwork', 'badges', 'install'];
+const BUILT = ['start', 'artwork', 'ratings', 'scores', 'badges', 'streaming', 'info', 'output', 'profile', 'install'];
 
 function expectEveryKeyKept(saved: SurfaceConfigs, written: Record<string, Record<string, unknown>>) {
   for (const [surface, cfg] of Object.entries(saved)) {
@@ -45,20 +45,23 @@ test('a v3 session config survives v4 and saves back with every key unchanged', 
       id: 'p-roundtrip', alias: 'roundtrip', name: 'roundtrip', hasPassword: false, password: '', versionToken: 't1',
     }));
   }, { configs: saved });
-  let body: { config?: { v: number; surfaces: Record<string, Record<string, unknown>> } } | null = null;
-  await page.route('**/profile/p-roundtrip', async route => {
-    body = route.request().postDataJSON();
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'p-roundtrip', versionToken: 't2' }) });
+  // The server's copy is the defaults, so the profile autosaves what the session holds.
+  const bodies: { config: { v: number; surfaces: Record<string, Record<string, unknown>> } }[] = [];
+  await page.route(/\/profile\/p-roundtrip(\?.*)?$/, async route => {
+    if (route.request().method() === 'PUT') bodies.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ id: 'p-roundtrip', alias: 'roundtrip', config: { v: 2, surfaces: {} }, hasPassword: false, versionToken: 't2' }),
+    });
   });
 
   await visitEverything(page);
   const session = await page.evaluate(() => JSON.parse(sessionStorage.getItem('xrdb-configs') ?? '{}'));
   expectEveryKeyKept(saved, session);
 
-  await page.locator('[data-field="action:saveShortcut"]').click();
-  await expect(page.locator('.dock p')).toContainText('Saved to roundtrip');
-  expect(body).not.toBeNull();
-  const config = body!.config!;
+  await expect(page.locator('.dock p')).toContainText('Saved', { timeout: 15_000 });
+  expect(bodies.length).toBeGreaterThan(0);
+  const config = bodies[bodies.length - 1].config;
   expect(config.v).toBe((toStoredConfig(saved) as { v: number }).v);
   expectEveryKeyKept(saved, config.surfaces);
 });

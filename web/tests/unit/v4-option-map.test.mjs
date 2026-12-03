@@ -11,12 +11,15 @@ test('the v4 option map matches the v3-to-v4 contract', () => {
   execFileSync(process.execPath, ['scripts/gen-v4-option-map.mjs', '--check'], { cwd: web, stdio: 'pipe' });
 });
 
-test('every allowlisted option sits in an unbuilt section or is a request-level input', () => {
+test('nothing is pending, and every apiOnly entry is a request-level input', () => {
   const allow = JSON.parse(readFileSync(new URL('../v4/parity-allowlist.json', import.meta.url), 'utf8'));
-  const unbuilt = new Set(['ratings', 'scores', 'streaming', 'info', 'output', 'profile']);
-  for (const [id, section] of Object.entries(allow.pending)) {
-    assert.equal(OPTION_SECTIONS[id], section, `${id} is filed under ${section}`);
-    assert.ok(unbuilt.has(section), `${id} sits in ${section}, which is built`);
-  }
-  for (const id of Object.keys(allow.requestLevel)) assert.equal(OPTION_SECTIONS[id], 'api', id);
+  assert.deepEqual(Object.keys(allow.pending), []);
+  for (const id of Object.keys(allow.apiOnly)) assert.equal(OPTION_SECTIONS[id], 'api', id);
+});
+
+test('Set by Apps lists exactly the apiOnly entries', async () => {
+  const allow = JSON.parse(readFileSync(new URL('../v4/parity-allowlist.json', import.meta.url), 'utf8'));
+  const src = readFileSync(new URL('../../components/v4/set-by-apps.tsx', import.meta.url), 'utf8');
+  const listed = [...src.matchAll(/id: '(api:[^']+)'/g)].map(m => m[1]).sort();
+  assert.deepEqual(listed, Object.keys(allow.apiOnly).sort());
 });

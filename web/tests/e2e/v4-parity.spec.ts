@@ -1,24 +1,45 @@
-import { test, expect, chromium } from '@playwright/test';
+import { test, expect, chromium, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SECTION_IDS, fieldsOnPage, mockRenders, openSection } from './v4-helpers';
 
-// Every v3 option must have a v4 control carrying data-field="<v3 id>", or an
-// entry in the allowlist saying why not yet. The allowlist has to shrink to
-// zero by the end of v4; an entry for an option that now has a control fails.
+// Every v3 option must have a v4 control carrying data-field="<v3 id>". The two
+// exceptions live in the allowlist: pending (must stay empty) and apiOnly, the
+// request-level inputs an app sets, which must each be documented on Install
+// under Set by Apps with data-api="<v3 id>" instead.
 
 interface Option { id: string; kind: string }
 const contract = (name: string) => join(__dirname, '..', 'v4', 'contract', name);
 const OPTIONS = (JSON.parse(readFileSync(contract('v3-options.json'), 'utf8')) as { options: Option[] }).options;
-const ALLOW = JSON.parse(readFileSync(join(__dirname, '..', 'v4', 'parity-allowlist.json'), 'utf8')) as Record<string, Record<string, string>>;
-const BUCKETS = ['pending', 'awaitingDecision', 'requestLevel'] as const;
+const ALLOW = JSON.parse(readFileSync(join(__dirname, '..', 'v4', 'parity-allowlist.json'), 'utf8')) as {
+  pending: Record<string, string>; apiOnly: Record<string, string>;
+};
 
-test('every v3 option has a v4 control or an allowlist entry', async ({ page, baseURL }) => {
-  test.setTimeout(180_000);
+/** A signed-in profile restored from the session, with the server's copy mocked. */
+async function seedProfile(page: Page, profile: Record<string, unknown>, extras: Record<string, string> = {}) {
+  await page.addInitScript(({ p, extra }) => {
+    sessionStorage.setItem('xrdb-loaded-profile', JSON.stringify(p));
+    for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v);
+  }, { p: profile, extra: extras });
+  await page.route(new RegExp(`/profile/${profile.id}(\\?.*)?$`), route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ id: profile.id, alias: profile.alias, config: { v: 2, surfaces: {} }, hasPassword: profile.hasPassword, versionToken: 't2' }),
+  }));
+  await page.route(new RegExp(`/profile/${profile.id}/trakt`), route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ available: true, linked: false, pending: false, needsRelink: false }),
+  }));
+}
+
+test('every v3 option has a v4 control, and every app-set input is documented', async ({ page, browser, baseURL }) => {
+  test.setTimeout(240_000);
   const found = new Set<string>();
-  const collect = async () => { for (const f of await fieldsOnPage(page)) found.add(f); };
+  const collectFrom = async (p: Page) => { for (const f of await fieldsOnPage(p)) found.add(f); };
+  const collect = () => collectFrom(page);
 
-  await page.addInitScript(() => { try { localStorage.setItem('xrdb-fine-tuning', '1'); } catch { /* blocked */ } });
+  await page.addInitScript(() => {
+    localStorage.setItem('xrdb-fine-tuning', '1');
+    localStorage.setItem('xrdb-recent-profiles', JSON.stringify([{ key: 'myposters', name: 'myposters' }]));
+  });
   await page.setViewportSize({ width: 1280, height: 900 });
   await mockRenders(page);
 
@@ -54,39 +75,67 @@ test('every v3 option has a v4 control or an allowlist entry', async ({ page, ba
   await expect(page.locator('[data-field="preview:errorGeneric"]')).toBeVisible();
   await collect();
 
+  // What a reload keeps is described in Help.
+  await page.goto('/help');
+  await expect(page.locator('[data-field="persist:session"]')).toBeVisible();
+  await collect();
+
+  // Signed in, with no username and no password, while this browser knows a
+  // username: the warning, Set a Password and Revert all show.
+  const open = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const signedIn = await open.newPage();
+  await mockRenders(signedIn);
+  await signedIn.addInitScript(() => {
+    sessionStorage.setItem('xrdb-configs', JSON.stringify({ poster: { genre: true }, backdrop: {}, thumbnail: {}, logo: {} }));
+  });
+  await seedProfile(signedIn, { id: 'pnoalias', alias: '', name: '', hasPassword: false, password: '', versionToken: 't1' },
+    { 'xrdb-recent-profiles': JSON.stringify([{ key: 'myposters', name: 'myposters' }]) });
+  await openSection(signedIn, 'profile');
+  await expect(signedIn.locator('[data-field="warn:otherUsernames"]')).toBeVisible();
+  await expect(signedIn.locator('[data-field="action:revert"]')).toBeVisible();
+  await collectFrom(signedIn);
+  await open.close();
+
+  // A password-protected profile restored without its password is locked.
+  const lockedCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const locked = await lockedCtx.newPage();
+  await mockRenders(locked);
+  await seedProfile(locked, { id: 'plocked', alias: 'locked', name: 'locked', hasPassword: true, password: '', versionToken: 't1' });
+  await openSection(locked, 'profile');
+  await expect(locked.locator('[data-field="input:unlockPassword"]')).toBeVisible();
+  await collectFrom(locked);
+  await lockedCtx.close();
+
   // The public-instance note only shows on the canonical host.
   const port = new URL(baseURL ?? 'http://127.0.0.1:3002').port;
-  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP extendedratings.com 127.0.0.1'] });
+  const canonicalBrowser = await chromium.launch({ args: ['--host-resolver-rules=MAP extendedratings.com 127.0.0.1'] });
+  let documented: string[] = [];
   try {
-    const canonical = await browser.newPage();
+    const canonical = await canonicalBrowser.newPage();
     await canonical.goto(`http://extendedratings.com:${port}/configurator?s=install`);
     await expect(canonical.locator('[data-field="info:publicInstance"]')).toBeVisible();
-    for (const f of await fieldsOnPage(canonical)) found.add(f);
+    await collectFrom(canonical);
+    documented = await canonical.evaluate(() => [...document.querySelectorAll('[data-api]')].map(e => e.getAttribute('data-api') ?? ''));
   } finally {
-    await browser.close();
+    await canonicalBrowser.close();
   }
 
   const ids = new Set(OPTIONS.map(o => o.id));
   const typos = [...found].filter(f => !ids.has(f) && !f.includes('.'));
   expect(typos, 'data-field values that name no v3 option').toEqual([]);
 
-  const allowed = new Map<string, string>();
-  for (const b of BUCKETS) for (const id of Object.keys(ALLOW[b] ?? {})) {
-    expect(allowed.has(id), `${id} is in two allowlist buckets`).toBe(false);
-    allowed.set(id, b);
-  }
-  const unknown = [...allowed.keys()].filter(id => !ids.has(id));
-  expect(unknown, 'allowlist entries that name no v3 option').toEqual([]);
+  const pending = Object.keys(ALLOW.pending);
+  const apiOnly = Object.keys(ALLOW.apiOnly);
+  expect(pending, 'the pending allowlist must stay empty').toEqual([]);
+  expect(apiOnly.filter(id => !ids.has(id)), 'apiOnly entries that name no v3 option').toEqual([]);
+  expect(apiOnly.filter(id => OPTIONS.find(o => o.id === id)?.kind !== 'api'), 'apiOnly entries that are not request-level inputs').toEqual([]);
+  expect(apiOnly.filter(id => !documented.includes(id)), 'apiOnly entries missing from Set by Apps').toEqual([]);
+  expect(apiOnly.filter(id => found.has(id)), 'apiOnly entries that also have a control').toEqual([]);
 
-  const missing = OPTIONS.filter(o => !found.has(o.id) && !allowed.has(o.id)).map(o => o.id);
-  expect(missing, 'v3 options with no v4 control and no allowlist entry').toEqual([]);
-  const stale = [...allowed.keys()].filter(id => found.has(id));
-  expect(stale, 'allowlisted options that now have a control; remove them from the allowlist').toEqual([]);
+  const missing = OPTIONS.filter(o => !found.has(o.id) && !apiOnly.includes(o.id)).map(o => o.id);
+  expect(missing, 'v3 options with no v4 control').toEqual([]);
 
-  const sizes = Object.fromEntries(BUCKETS.map(b => [b, Object.keys(ALLOW[b] ?? {}).length]));
-  test.info().annotations.push({
-    type: 'parity',
-    description: `${OPTIONS.length - allowed.size} of ${OPTIONS.length} options have a v4 control; allowlist ${allowed.size} (${JSON.stringify(sizes)})`,
-  });
-  console.log(`v4 parity: ${OPTIONS.length - allowed.size}/${OPTIONS.length} built, allowlist ${allowed.size} ${JSON.stringify(sizes)}`);
+  const summary = `${OPTIONS.length - apiOnly.length} of ${OPTIONS.length} options have a v4 control; ${apiOnly.length} app-set inputs documented; pending ${pending.length}`;
+  test.info().annotations.push({ type: 'parity', description: summary });
+  console.log(`v4 parity: ${summary}`);
 });

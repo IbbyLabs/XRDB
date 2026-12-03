@@ -8,7 +8,7 @@ import { mockRenders, openSection } from './v4-helpers';
 // V4_SHOTS_DIR, when set, saves a full-page screenshot of every case.
 
 const WIDTHS = [320, 390, 1280];
-const SECTIONS = ['start', 'artwork', 'badges', 'install', 'ratings', 'sections'];
+const SECTIONS = ['start', 'artwork', 'ratings', 'scores', 'badges', 'streaming', 'info', 'output', 'profile', 'install', 'sections'];
 const SHOTS = process.env.V4_SHOTS_DIR;
 
 // Elements poking past the viewport, ignoring sideways scrollers that are meant to.
@@ -117,6 +117,13 @@ async function seedLongest(page: Page) {
         releaseStatusBorderWidth: 4, genreBadgeBorderWidth: 3, ageRatingBorderWidth: 2,
         ageRating: true, genre: true, releaseStatus: true, trendingRank: true, trending: true,
         logoShadowOffsetX: -200, logoScrimSize: 200, randomPosterMinVoteCount: 12000,
+        ratings: ['metacriticuser', 'allocinepress', 'rogerebert', 'rtaudience', 'imdb', 'mal'],
+        ratingsMovie: ['metacriticuser', 'allocinepress'], ratingProviderIconUrl: { metacriticuser: 'https://example.com/a-very-long-path/to/an/icon-for-metacritic-user.png' },
+        aggregateDynamicStops: '0:#c0392b,39:#c0392b,40:#e67e22,69:#e67e22,70:#27ae60,100:#27ae60',
+        ratingPresentation: 'dual-minimal', ringShape: 'fillpill', ringValueSource: 'priority-audience',
+        providers: true, providersAllow: ['Amazon Prime Video', 'Paramount Plus', 'Discovery Plus'],
+        badges: ['4k', 'hdr10plus', 'hdr10', 'dv', 'bdremux', 'atmos'], qualityBadgesMode: 'best', qualityBadgesStyle: 'community-badge',
+        metaLine: true, ratingRing: true, aggregateBar: true, size: '4k', watchedProgress: true,
       };
       sessionStorage.setItem('xrdb-media-title', JSON.stringify(title));
       sessionStorage.setItem('xrdb-media-id', JSON.stringify('tt0057012'));
@@ -134,6 +141,14 @@ async function seedLongest(page: Page) {
       ]));
     } catch { /* storage blocked */ }
   }, { title: LONG_TITLE });
+}
+
+/** The seeded profile's stored copy, as the server would return it. */
+async function mockProfile(page: Page) {
+  await page.route(/\/profile\/7f3a2c9e41b84d0c9d1e5a6b7c8d9e0f(\?.*)?$/, route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ id: '7f3a2c9e41b84d0c9d1e5a6b7c8d9e0f', alias: 'theverylongestaliasanyonecouldpick', config: { v: 2, surfaces: {} }, hasPassword: false, versionToken: 'r2fm9c0q' }),
+  }));
 }
 
 async function check(page: Page, label: string) {
@@ -160,7 +175,23 @@ for (const width of WIDTHS) {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width, height: width < 760 ? 844 : 900 });
       await mockRenders(page);
+      await mockProfile(page);
       await seedLongest(page);
+    });
+
+    test('profile signed out fits, names its controls and clips nothing', async ({ page }) => {
+      await page.addInitScript(() => {
+        sessionStorage.removeItem('xrdb-loaded-profile');
+        localStorage.setItem('xrdb-recent-profiles', JSON.stringify([
+          { key: 'theverylongestaliasanyonecouldpick', name: 'theverylongestaliasanyonecouldpick' },
+          { key: 'myposters', name: 'myposters' },
+        ]));
+      });
+      await openSection(page, 'profile');
+      await expect(page.locator('[data-field="action:signIn"]')).toBeVisible();
+      await settle(page);
+      await check(page, `profile signed out at ${width}px`);
+      await shot(page, `profile-signed-out-${width}`);
     });
 
     for (const section of SECTIONS) {
