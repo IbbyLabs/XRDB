@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import { mockRenders } from './v4-helpers';
 
 // Crawls every internal link reachable from the home page and fails on one that
-// lands nowhere. The server answers an unknown path with the home page rather
-// than a 404, so a path has to be a page the export actually built, and a
-// #fragment has to name an element on the page it points at.
+// lands nowhere: a path must be a page the export built, and a #fragment must
+// name an element on the page it points at.
 
 const DIST = join(__dirname, '..', '..', '..', 'internal', 'ui', 'dist');
 
@@ -39,7 +38,7 @@ test('every internal link from the home page reaches a real page', async ({ page
     const status = response?.status() ?? 0;
     const path = url.pathname.replace(/\/$/, '') || '/';
     if (status >= 400) broken.push(`${target} answered ${status}`);
-    else if (!routes.has(path) && !/\.[a-z0-9]+$/i.test(path)) broken.push(`${target} is not a built page (the server fell back to home)`);
+    else if (!routes.has(path) && !/\.[a-z0-9]+$/i.test(path)) broken.push(`${target} is not a built page`);
     await page.waitForLoadState('networkidle').catch(() => {});
 
     const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')]

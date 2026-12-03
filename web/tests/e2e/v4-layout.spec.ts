@@ -230,7 +230,7 @@ const PAGES: { name: string; path: string; ready: string; admin?: boolean }[] = 
   { name: 'api-keys', path: '/integrations', ready: '.pg-head h1' },
   { name: 'admin-locked', path: '/admin', ready: '.admin-lock-title' },
   { name: 'admin', path: '/admin', ready: '[role="tablist"]', admin: true },
-  { name: 'not-found', path: '/404.html', ready: '.nf h1' },
+  { name: 'not-found', path: '/no-such-page', ready: '.nf h1' },
 ];
 
 for (const width of WIDTHS) {

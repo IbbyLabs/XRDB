@@ -943,11 +943,11 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// staticFileHandler serves an embedded SPA using a recording wrapper that
-// intercepts 404s and applies Next.js-style resolution:
-//  1. /_next/... and files with extensions → exact match or 404.html
-//  2. /admin, /configurator → {slug}.html
-//  3. Unknown extension-less paths → index.html (SPA fallback)
+// staticFileHandler serves the embedded static export:
+//  1. / → index.html
+//  2. Paths with a dot (assets, /_next/...) → the file itself
+//  3. /admin, /configurator → {slug}.html
+//  4. Anything else → 404.html with status 404
 func staticFileHandler(fsys fs.FS) http.HandlerFunc {
 	fileServer := http.FileServerFS(fsys)
 
@@ -975,11 +975,28 @@ func staticFileHandler(fsys fs.FS) http.HandlerFunc {
 		http.ServeContent(w, r, st.Name(), st.ModTime(), rc)
 	}
 
+	notFound := func(w http.ResponseWriter, r *http.Request) {
+		body, err := fs.ReadFile(fsys, "404.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", mime("404.html"))
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusNotFound)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(body)
+		}
+	}
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 
-		// Pass asset requests (contain a dot) directly to the file server.
 		if strings.Contains(p, ".") {
+			if _, err := fs.Stat(fsys, p); err != nil {
+				notFound(w, r)
+				return
+			}
 			fileServer.ServeHTTP(w, r)
 			return
 		}
@@ -997,8 +1014,7 @@ func staticFileHandler(fsys fs.FS) http.HandlerFunc {
 			return
 		}
 
-		// SPA fallback for unknown routes.
-		serveContent(w, r, "index.html")
+		notFound(w, r)
 	}
 }
 
