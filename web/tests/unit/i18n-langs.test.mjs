@@ -79,3 +79,15 @@ test('every shipped dictionary only holds strings the app uses, with their token
     }
   }
 });
+
+test('every string the app uses is translated into every listed language', () => {
+  const strings = JSON.parse(readFileSync(new URL('../../lib/i18n-strings.json', import.meta.url), 'utf8'));
+  const dir = new URL('../../public/i18n/', import.meta.url);
+  const gaps = [];
+  for (const { id } of UI_LANGS.filter((l) => l.id !== 'en')) {
+    const dict = JSON.parse(readFileSync(new URL(`${id}.json`, dir), 'utf8'));
+    const missing = strings.filter((s) => typeof dict[s] !== 'string' || !dict[s].trim());
+    if (missing.length) gaps.push(`${id}: ${missing.length} missing, e.g. "${missing[0]}"`);
+  }
+  assert.deepEqual(gaps, [], 'Run npm run i18n:extract, then OPENAI_API_KEY=... node scripts/translate-i18n.mjs');
+});

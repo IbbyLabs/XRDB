@@ -35,7 +35,8 @@ function prompt(lang) {
     `Translate user-interface strings from English into ${NAMES[lang]} for XRDB, a web app that configures movie and TV poster images (ratings badges, posters, backdrops, logos).`,
     'Return JSON only: an object mapping each given index (as a string) to its translation.',
     'Keep every {placeholder} and every <tag>...</tag> exactly as written, untranslated, with the text inside tags translated.',
-    'Keep product and service names as written: XRDB, TMDB, IMDb, Trakt, Letterboxd, Rotten Tomatoes, Metacritic, MyAnimeList, AniList, Nuvio, Stremio, Fanart.tv, OMDb, Cinemeta, Discord, GitHub, Ko-fi, IbbyLabs, Dolby Vision, HDR, 4K, JPEG, PNG, URL, API.',
+    'Keep product and service names as written: XRDB, TMDB, IMDb, Trakt, Letterboxd, Rotten Tomatoes, Metacritic, MyAnimeList, AniList, Kitsu, MediUX, MDBList, Nuvio, Stremio, AIOMetadata, AIOStreams, Fanart.tv, OMDb, Cinemeta, Discord, GitHub, Ko-fi, IbbyLabs, Dolby Vision, HDR, 4K, JPEG, PNG, URL, API.',
+    'XRDB is always written in capitals.',
     'Use short, natural UI wording in the register people expect from apps in that language. Keep punctuation style suited to the language. Do not add explanations.',
   ].join('\n');
 }

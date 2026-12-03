@@ -80,7 +80,9 @@ function QualityBadges({ s }: { s: ConfiguratorState }) {
       </SetRow>
       <SetRow label={t('Formats')} layout="stack"
         hint={covered.length > 0
-          ? t('{list} {verb} covered by a higher format you picked, so not drawn.', { list: covered.join(', '), verb: covered.length > 1 ? t('are') : t('is') })
+          ? (covered.length > 1
+            ? t('{list} are already covered by a higher format you picked, so they are not drawn.', { list: covered.join(', ') })
+            : t('{list} is already covered by a higher format you picked, so it is not drawn.', { list: covered[0] }))
           : t('Each one is drawn only when the title is available in it.')}>
         <div className={`chipset${config.qualityBadgesHidden ? ' is-muted' : ''}`} role="group" aria-label={t('Quality formats')} data-field="badges">
           {QUALITY_BADGE_OPTIONS.map(b => (
