@@ -45,6 +45,7 @@
 .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); min-height: 64px; padding: var(--s2) var(--s3) var(--s2) var(--s5); }
 .card-head > div { flex: 1 1 160px; min-width: 0; }
 .card-head :is(h2, h3) { font: 600 var(--t-headline)/1.25 var(--display); letter-spacing: -.008em; transition: color var(--dur-fade); }
+.card-head h2 .tag { margin-left: var(--s2); vertical-align: 2px; }
 .card-head p { color: var(--ink-3); font-size: var(--t-footnote); margin-top: 2px; text-wrap: pretty; overflow-wrap: anywhere; }
 .panel.off .card-head h2 { color: var(--ink-2); }
 .panel.off > .set, .panel.off > .fine { opacity: .72; transition: opacity var(--dur-fade); }

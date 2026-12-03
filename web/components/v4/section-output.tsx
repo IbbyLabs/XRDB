@@ -22,12 +22,13 @@ export function OutputSection({ s }: { s: ConfiguratorState }) {
       </Card>
       <section className="panel" aria-labelledby="addon-meta-head">
         <div className="card-head">
-          <div><h2 id="addon-meta-head">{t('Addon Metadata')}</h2><p>{t('What the Stremio addon sends with a title, set once for the whole config')}</p></div>
+          <div><h2 id="addon-meta-head">{t('Addon Metadata')}</h2><p>{t('What the Stremio addon sends with a title')}</p></div>
         </div>
-        <SetRow label={t('Hide Cinemeta Rating')} layout="inline"
-          hint={t("Serve Cinemeta's metadata without its own rating. The server reads this from the poster settings, whichever surface you edit.")}>
-          <OnOff field="hideCinemetaRating" label={t('Hide Cinemeta Rating')} value={s.configs.poster.hideCinemetaRating}
-            onChange={v => s.updateSurfaceConfig('poster', 'hideCinemetaRating', v)} />
+        <SetRow label={t('Hide Cinemeta Rating')} tag={t('Poster Only')} layout="inline"
+          hint={s.mediaType === 'poster'
+            ? t("Serve Cinemeta's metadata without its own rating.")
+            : t('Switch the preview to Poster to change this.')}>
+          <OnOff k="hideCinemetaRating" label={t('Hide Cinemeta Rating')} disabled={s.mediaType !== 'poster'} />
         </SetRow>
       </section>
     </>

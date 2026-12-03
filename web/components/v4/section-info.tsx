@@ -88,16 +88,18 @@ function Trakt({ s, goTo }: { s: ConfiguratorState; goTo: (id: 'profile') => voi
 
 function WatchedProgress({ s, goTo }: { s: ConfiguratorState; goTo: (id: 'profile') => void }) {
   const t = useT();
-  const on = s.configs.poster.watchedProgress;
+  const poster = s.mediaType === 'poster';
   return (
     <section className="panel" aria-labelledby="watched-head">
       <div className="card-head">
-        <div><h2 id="watched-head">{t('Watched Progress')}</h2><p>{t('A bar along the bottom of movie posters, filled to how far you are on Trakt')}</p></div>
-        <OnOff field="watchedProgress" label={t('Watched Progress')} value={on}
-          onChange={v => s.updateSurfaceConfig('poster', 'watchedProgress', v)} />
+        <div><h2 id="watched-head">{t('Watched Progress')}<span className="tag">{t('Poster Only')}</span></h2>
+          <p>{t('A bar along the bottom of movie posters, filled to how far you are on Trakt')}</p></div>
+        <OnOff k="watchedProgress" label={t('Watched Progress')} disabled={!poster} />
       </div>
       <div className="set stack">
-        <p className="hint">{t('Set once for posters, whichever surface you are editing. Only install links that use your profile ID show it; your alias and shared links never do.')}</p>
+        <p className="hint">{poster
+          ? t('Only install links that use your profile ID show it; your alias and shared links never do.')
+          : t('Switch the preview to Poster to change this.')}</p>
       </div>
       <Trakt s={s} goTo={goTo} />
     </section>
