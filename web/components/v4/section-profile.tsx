@@ -110,19 +110,13 @@ function SignedIn({ pr, s }: { pr: ProfileSession; s: ConfiguratorState }) {
   const t = useT();
   const loaded = s.loadedProfile!;
   const name = loaded.name || loaded.alias || loaded.id;
-  const state = pr.locked ? t('Locked') : pr.reattaching ? t('Reconnecting…') : pr.isDirty ? (pr.saveError ? t('Not Saved') : t('Saving…')) : t('Saved');
-  const detail = pr.locked
-    ? t('Nothing is being saved. {reason}', { reason: isRemembering() ? t('Enter the password once and this device remembers it.') : t('Your password is not kept after a page reload.') })
-    : pr.isDirty && pr.saveError
-      ? t('Not saved: {error}', { error: pr.saveError.replace(/\.?$/, '.') })
-      : t('Saving to "{key}" as you edit. Only artwork URLs with config={key} change.', { key: pr.configKey });
   return (
     <>
       <section className="panel" aria-labelledby="signed-head">
         <div className="card-head">
           <div data-field="status:profileBanner">
             <h2 id="signed-head" className="wrap-any">{name}</h2>
-            <p role="status"><span className={`state-dot${pr.isDirty && pr.saveError ? ' err' : pr.locked ? ' warn' : ''}`} aria-hidden="true" />{state} · {detail}</p>
+            <p>{t('Changes save as you edit. Only artwork links with config={key} change.', { key: pr.configKey })}</p>
           </div>
           {pr.canRevert && (
             <button type="button" className="btn btn-tint" onClick={pr.handleRevert} disabled={pr.busy} data-field="action:revert"
@@ -134,7 +128,9 @@ function SignedIn({ pr, s }: { pr: ProfileSession; s: ConfiguratorState }) {
             <label className="f"><span className="label">{t('Password for "{name}"', { name })}</span>
               <input className="input" type="password" data-field="input:unlockPassword" value={pr.unlockPassword}
                 onChange={e => pr.setUnlockPassword(e.target.value)} autoComplete="current-password" />
-              <span className="hint">{t('Your edits since are saved as soon as it unlocks.')}</span>
+              <span className="hint">{isRemembering()
+                ? t('Nothing saves until it unlocks. Enter it once and this device remembers it.')
+                : t('Nothing saves until it unlocks. Your edits since are saved as soon as it does.')}</span>
             </label>
             <button type="submit" className="btn btn-ink start" disabled={pr.busy || !pr.unlockPassword}>{t('Unlock')}</button>
           </form>
@@ -197,7 +193,10 @@ function SignedIn({ pr, s }: { pr: ProfileSession; s: ConfiguratorState }) {
               );
             })}
           </div>
-          <p className="hint">{t('Keys are sent when you press Update Profile. Removing the password removes the stored keys with it.')}</p>
+          <p className="hint">{t('Keys are sent when you press Save Keys. Removing the password removes the stored keys with it.')}</p>
+          <button type="button" className="btn btn-ink start" onClick={() => void pr.handleUpdate()}
+            disabled={pr.busy || !loaded.hasPassword || Object.keys(pr.providerKeys).length === 0}
+            data-field="action:updateProfile">{t('Save Keys')}</button>
         </div>
       </section>
 
@@ -205,11 +204,10 @@ function SignedIn({ pr, s }: { pr: ProfileSession; s: ConfiguratorState }) {
         <div className="card-head"><div><h2 id="manage-head">{t('Manage')}</h2></div></div>
         <div className="set stack">
           <div className="row-acts">
-            <button type="button" className="btn btn-ink" onClick={() => void pr.handleUpdate()} disabled={pr.busy} data-field="action:updateProfile">{t('Update Profile')}</button>
             <button type="button" className="btn btn-tint" onClick={() => void pr.handleExport()} disabled={pr.busy}
               data-field="action:exportJson" aria-label={t('Export profile as JSON')}>{t('Export')}</button>
             <button type="button" className="btn btn-tint" onClick={() => { s.setLoadedProfile(null); pr.setConfirmDelete(false); }} disabled={pr.busy}
-              data-field="action:closeProfile">{t('Close')}</button>
+              data-field="action:closeProfile">{t('Sign Out')}</button>
             <button type="button" className="btn btn-danger" onClick={() => void pr.handleDelete()} disabled={pr.busy}
               data-field="action:deleteProfile">{pr.confirmDelete ? t('Press Again to Delete') : t('Delete')}</button>
           </div>

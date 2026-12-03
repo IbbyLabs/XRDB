@@ -330,9 +330,6 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 
 /* Profile */
 .wrap-any { overflow-wrap: anywhere; }
-.state-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--up); vertical-align: 1px; }
-.state-dot.err { background: var(--down); }
-.state-dot.warn { background: var(--warn); }
 .input.legacy { min-height: 96px; padding: var(--s3) var(--s4); resize: vertical; font: 500 var(--t-footnote)/1.4 ui-monospace, "SF Mono", Menlo, monospace; }
 .btn.btn-danger:disabled { opacity: .5; }
 
