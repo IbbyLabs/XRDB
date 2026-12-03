@@ -6,7 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 // controls stay whole and that a change reaches the render URL.
 
 async function openFineTuning(page: Page) {
-  await page.goto('/configurator');
+  await page.goto('/configurator-classic');
   // The page is a static export, so nothing is interactive until React hydrates.
   // The preview actions render once the preview URL is computed after mount,
   // which makes them a real ready signal.

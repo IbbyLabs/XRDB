@@ -26,7 +26,7 @@ function labelOrder(page: Page) {
  * a genuine signal that the page is live rather than an arbitrary sleep.
  */
 async function gotoConfigurator(page: Page) {
-  await page.goto('/configurator');
+  await page.goto('/configurator-classic');
   await expect(page.locator('.preview-actions')).toBeVisible();
 }
 

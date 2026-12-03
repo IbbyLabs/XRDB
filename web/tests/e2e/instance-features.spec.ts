@@ -4,7 +4,7 @@ const health = (body: Record<string, unknown>) => (route: { fulfill: (r: object)
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
 async function openDisplayTab(page: import('@playwright/test').Page) {
-  await page.goto('/configurator');
+  await page.goto('/configurator-classic');
   await page.getByRole('tab', { name: /display/i }).click();
 }
 

@@ -3,7 +3,7 @@ import { DEFAULT_MEDIA_ID, defaultPreviewPayload } from '@/components/configurat
 import { renderPath } from '@/lib/api';
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Configurator — XRDB' };
+export const metadata: Metadata = { title: 'Classic Configurator — XRDB' };
 
 // The preview poster is the largest element on this page and the client builds
 // its URL, so the browser cannot see it until the bundles have run. Injecting

@@ -47,7 +47,7 @@ for (const [label, size] of [['phone', PHONE], ['desktop', DESKTOP]] as const) {
 
   test(`every configurator tab is usable on ${label}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto('/configurator');
+    await page.goto('/configurator-classic');
     await expectEveryTabUsable(page, CONFIG_TABS);
   });
 }
@@ -57,7 +57,7 @@ test('per-surface and whole-config tabs hold separate rows', async ({ page }) =>
   // only holds if it's forced rather than a lucky wrap.
   for (const size of [PHONE, { width: 768, height: 900 }, DESKTOP]) {
     await page.setViewportSize(size);
-    await page.goto('/configurator');
+    await page.goto('/configurator-classic');
 
     const rows = await page.locator('.tabs').first().evaluate(el => {
       const tabs = [...el.querySelectorAll<HTMLElement>('[role="tab"]')];

@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 const LONG_VERSION = 'dev.20260714.0056.0da1218';
 
 const PHONE_WIDTHS = [320, 375, 390, 430];
-const PAGES = ['/', '/configurator', '/integrations', '/help', '/admin'];
+const PAGES = ['/', '/configurator-classic', '/integrations', '/help', '/admin'];
 
 test.describe('nav bar fits narrow viewports', () => {
   test.beforeEach(async ({ page }) => {

@@ -19,7 +19,7 @@ test.describe('touch layout', () => {
   });
 
   test('preview actions sit in even rows, never one stranded button', async ({ page }) => {
-    await page.goto('/configurator');
+    await page.goto('/configurator-classic');
     const actions = page.locator('.preview-actions');
     await expect(actions).toBeVisible();
 
