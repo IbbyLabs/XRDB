@@ -41,6 +41,22 @@ type ArtworkOptions struct {
 	RandomMinWidth     int
 	RandomMinHeight    int
 	RandomFallback     string // best | original; "" = best
+	// LogoCountryOnly limits logos in the requested language to the artwork
+	// country (see artworkRegion). Posters and backdrops ignore it.
+	LogoCountryOnly bool
+	// countryOnly is LogoCountryOnly as selection sees it, set only for logos.
+	countryOnly bool
+}
+
+// logoSelectionOptions narrows opts to what logo selection honours: language,
+// fallback language and country. Logos never use the random or quality filters.
+func logoSelectionOptions(opts ArtworkOptions) ArtworkOptions {
+	return ArtworkOptions{
+		Language:              opts.Language,
+		FallbackLanguage:      opts.FallbackLanguage,
+		WatchProvidersCountry: opts.WatchProvidersCountry,
+		countryOnly:           opts.LogoCountryOnly,
+	}
 }
 
 // ArtworkFetcher is an optional interface for providers that can apply

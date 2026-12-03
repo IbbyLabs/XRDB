@@ -197,6 +197,10 @@ func (e *effectProvider) FetchArtwork(_ context.Context, _, _ string, opts provi
 		opts.WatchProvidersCountry, opts.RandomText, opts.RandomLanguage,
 		opts.RandomMinVoteCount, opts.RandomMinVoteAvg, opts.RandomMinWidth,
 		opts.RandomMinHeight, opts.RandomFallback)
+	// Appended only when set, so the URLs pinned by other tests stay the same.
+	if opts.LogoCountryOnly {
+		fp += "|lco"
+	}
 	m.PosterURL = "http://art/poster?" + fp
 	m.BackdropURL = "http://art/backdrop?" + fp
 	m.LogoURL = "http://art/logo?" + fp

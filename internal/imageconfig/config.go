@@ -358,6 +358,9 @@ type Config struct {
 	// LogoBottomMargin pins the logo's lower edge this many % of the artwork
 	// height above the bottom edge (it implies a bottom anchor); 0 = off.
 	LogoBottomMargin int `json:"logoBottomMargin,omitempty"`
+	// LogoCountryOnly keeps logos in Language to the artwork country, then
+	// tries FallbackLanguage, English and textless logos.
+	LogoCountryOnly bool `json:"logoCountryOnly,omitempty"`
 	// The bottom fade darkens a band rising from the foot of the art, under the
 	// logo and every badge. Height is % of the artwork height (0 = off), opacity
 	// is 0-100 (0 = 80) and colour is "#RRGGBB" ("" = black).
@@ -890,6 +893,7 @@ type raw struct {
 	ArtworkSourceAnime            *string   `json:"artworkSourceAnime"`
 	Language                      *string   `json:"language"`
 	FallbackLanguage              *string   `json:"fallbackLanguage"`
+	LogoCountryOnly               *bool     `json:"logoCountryOnly"`
 	TextPreference                *string   `json:"textPreference"`
 	Ratings                       *[]string `json:"ratings"`
 	RatingsLayout                 *string   `json:"ratingsLayout"`
@@ -1314,6 +1318,9 @@ func Parse(data json.RawMessage) Config {
 			cfg.FallbackLanguage = v
 			reportDroppedRegion("fallbackLanguage", *r.FallbackLanguage, cfg.FallbackLanguage)
 		}
+	}
+	if r.LogoCountryOnly != nil {
+		cfg.LogoCountryOnly = *r.LogoCountryOnly
 	}
 	if r.TextPreference != nil {
 		if v := normalizeTextPreference(*r.TextPreference); v != "" {
@@ -2865,6 +2872,7 @@ func CacheKey(cfg Config) string {
 		ArtworkSourceAnime            ArtworkSource  `json:"artworkSourceAnime"`
 		Language                      string         `json:"language"`
 		FallbackLanguage              string         `json:"fallbackLanguage"`
+		LogoCountryOnly               bool           `json:"logoCountryOnly,omitempty"`
 		TextPreference                TextPreference `json:"textPreference"`
 		Ratings                       []string       `json:"ratings"`
 		RatingsLayout                 RatingsLayout  `json:"ratingsLayout"`
@@ -3010,6 +3018,7 @@ func CacheKey(cfg Config) string {
 		ArtworkSourceAnime:            cfg.ArtworkSourceAnime,
 		Language:                      cfg.Language,
 		FallbackLanguage:              cfg.FallbackLanguage,
+		LogoCountryOnly:               cfg.LogoCountryOnly,
 		TextPreference:                cfg.TextPreference,
 		Ratings:                       ratings,
 		RatingsLayout:                 cfg.RatingsLayout,

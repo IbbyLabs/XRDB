@@ -317,6 +317,13 @@ export function DisplayPanel({ uid, mediaType, config, onUpdate, onToggleBadge, 
             </select>
           </Field>
 
+          <ToggleRow
+            label={t('Logos: this country only')}
+            hint={t('Only use a logo in your language if it was made for your country (the provider country, or the region in the language). Otherwise the fallback language, then English, then a textless logo.')}
+            checked={config.logoCountryOnly}
+            onChange={() => onUpdate('logoCountryOnly', !config.logoCountryOnly)}
+          />
+
           <Field
             label={t('Text on poster')}
             htmlFor={`${uid}-text`}
