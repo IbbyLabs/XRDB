@@ -9,6 +9,7 @@ import (
 	xdraw "golang.org/x/image/draw"
 
 	"xrdb_rewrite/internal/imageconfig"
+	"xrdb_rewrite/internal/render"
 )
 
 // saliencyCropOffset returns the (x, y) pixel offset into img that captures
@@ -120,6 +121,10 @@ func resizeFitSmart(src image.Image, maxW, maxH int) image.Image {
 	}
 	if scaledH < maxH {
 		scaledH = maxH
+	}
+	// Saliency needs the whole scaled image; past the budget a centre crop scales only what it keeps.
+	if !render.CoverFitsBudget(scaledW, scaledH, image.Rect(0, 0, maxW, maxH)) {
+		return resizeFit(src, maxW, maxH)
 	}
 
 	scaled := image.NewNRGBA(image.Rect(0, 0, scaledW, scaledH))

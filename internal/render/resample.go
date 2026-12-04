@@ -6,6 +6,7 @@ import (
 	"math"
 
 	xdraw "golang.org/x/image/draw"
+	"golang.org/x/image/math/f64"
 )
 
 // Fixed-point precision of the resampling weights.
@@ -115,6 +116,10 @@ func ResizeCrop(src image.Image, w, h int, crop image.Rectangle) *image.NRGBA {
 	}
 	pix, stride, sr, ok := opaquePix(src)
 	if !ok {
+		if !CoverFitsBudget(w, h, crop) {
+			transformCrop(out, src, w, h, crop)
+			return out
+		}
 		full := image.NewNRGBA(image.Rect(0, 0, w, h))
 		xdraw.CatmullRom.Scale(full, full.Rect, src, src.Bounds(), xdraw.Over, nil)
 		draw.Draw(out, out.Rect, full, crop.Min, draw.Src)
@@ -131,6 +136,29 @@ func ResizeCrop(src image.Image, w, h int, crop image.Rectangle) *image.NRGBA {
 	mid := resampleRows(pix, stride, rowLo, rowHi, xs)
 	resampleColumns(out, mid, rowLo, ys)
 	return out
+}
+
+// MaxCoverOverscan is how many times its kept crop a scaled image may cover
+// before a resize stops materialising the whole of it.
+const MaxCoverOverscan = 4
+
+// CoverFitsBudget reports whether a w×h scaled image of which only crop is kept
+// is small enough to allocate whole.
+func CoverFitsBudget(w, h int, crop image.Rectangle) bool {
+	return int64(w)*int64(h) <= MaxCoverOverscan*int64(crop.Dx())*int64(crop.Dy())
+}
+
+// transformCrop draws the crop window of src scaled to w×h into out, sampling
+// only the source pixels under that window.
+func transformCrop(out *image.NRGBA, src image.Image, w, h int, crop image.Rectangle) {
+	sr := src.Bounds()
+	kx := float64(w) / float64(sr.Dx())
+	ky := float64(h) / float64(sr.Dy())
+	s2d := f64.Aff3{
+		kx, 0, -float64(sr.Min.X)*kx - float64(crop.Min.X),
+		0, ky, -float64(sr.Min.Y)*ky - float64(crop.Min.Y),
+	}
+	xdraw.CatmullRom.Transform(out, s2d, src, sr, xdraw.Over, nil)
 }
 
 // resampleRows runs the horizontal pass over source rows [lo, hi), keeping

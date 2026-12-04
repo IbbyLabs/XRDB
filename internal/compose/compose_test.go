@@ -9,6 +9,7 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"image/png"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -1531,5 +1532,29 @@ func TestResizeFitSkipsWorkWhenTheSourceIsAlreadyTheRightSize(t *testing.T) {
 	}
 	if !bytes.Equal(got.Pix, src.Pix) {
 		t.Error("pixels changed even though the source was already the target size")
+	}
+}
+
+// A translucent sliver of a source covers a poster only by scaling to millions
+// of rows; both cover resizes must keep to the crop rather than allocate them.
+func TestCoverResizesBoundAnExtremeAspectSource(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 1, 5000))
+	for y := 0; y < 5000; y++ {
+		src.SetNRGBA(0, y, color.NRGBA{R: 30, G: 160, B: 90, A: 128})
+	}
+	for name, resize := range map[string]func(image.Image, int, int) image.Image{
+		"resizeFit": resizeFit, "resizeFitSmart": resizeFitSmart,
+	} {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		out := resize(src, 780, 1170)
+		runtime.ReadMemStats(&after)
+		if alloc := after.TotalAlloc - before.TotalAlloc; alloc > 64<<20 {
+			t.Errorf("%s allocated %d MB for a 780x1170 result", name, alloc>>20)
+		}
+		if out.Bounds() != image.Rect(0, 0, 780, 1170) {
+			t.Errorf("%s returned %v", name, out.Bounds())
+		}
 	}
 }
