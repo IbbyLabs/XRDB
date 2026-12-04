@@ -181,6 +181,11 @@ func (s *Store) Validate(p *Profile) error {
 	if p.Type == "" {
 		return fmt.Errorf("%w: profile type is required", ErrInvalidProfile)
 	}
+	return s.ValidateUpdate(p)
+}
+
+// ValidateUpdate runs Update's checks that need no database: config and alias.
+func (s *Store) ValidateUpdate(p *Profile) error {
 	if _, err := normalizeConfig(p.Config); err != nil {
 		return fmt.Errorf("%w: invalid config: %w", ErrInvalidProfile, err)
 	}

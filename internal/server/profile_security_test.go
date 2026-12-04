@@ -150,6 +150,59 @@ func TestProfilePasswordChecksAreRateLimitedPerAddress(t *testing.T) {
 	}
 }
 
+// A password set on a passwordless profile is hashed without a password check,
+// so it draws on the same per-address allowance.
+func TestSettingAPasswordOnAPasswordlessProfileIsRateLimited(t *testing.T) {
+	store := openTestStore(t)
+	h := NewHandler("test", store, nil, nil, nil, config.Config{})
+	postProfile(t, h, `{"type":"poster","config":{},"alias":"takenalias"}`)
+	id := postProfile(t, h, `{"type":"poster","config":{}}`)
+
+	// The alias clash is found only after hashing, so the profile stays
+	// passwordless and the same request can be sent again.
+	const addr = "203.0.113.30:5000"
+	body := `{"type":"poster","config":{},"password":"x","alias":"takenalias"}`
+	var rr *httptest.ResponseRecorder
+	for i := 0; i < 4*profilePasswordChecksPerMinute; i++ {
+		rr = profileRequest(h, http.MethodPut, "/profile/"+id, body, "", addr)
+		if rr.Code == http.StatusTooManyRequests {
+			break
+		}
+		if rr.Code != http.StatusConflict {
+			t.Fatalf("put %d: %d %s, want 409 until limited", i, rr.Code, rr.Body.String())
+		}
+	}
+	if rr.Code != http.StatusTooManyRequests || rr.Header().Get("Retry-After") == "" {
+		t.Fatalf("repeated password sets: %d retry-after=%q, want 429 with Retry-After", rr.Code, rr.Header().Get("Retry-After"))
+	}
+	if got, _ := store.Get(id); got.PasswordHash != "" {
+		t.Fatal("a refused update set a password")
+	}
+	if rr := profileRequest(h, http.MethodPut, "/profile/"+id, `{"type":"poster","config":{},"password":"x"}`, "", "203.0.113.31:5000"); rr.Code != http.StatusOK {
+		t.Errorf("another address was refused: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestProfilePutValidatesBeforeHashing(t *testing.T) {
+	store := openTestStore(t)
+	h := NewHandler("test", store, nil, nil, nil, config.Config{})
+	id := postProfile(t, h, `{"type":"poster","config":{}}`)
+	start := time.Now()
+	for i := 0; i < 5; i++ {
+		rr := profileRequest(h, http.MethodPut, "/profile/"+id, `{"type":"poster","config":{},"password":"x","alias":"no spaces!"}`, "", "203.0.113.32:5000")
+		if rr.Code != http.StatusBadRequest {
+			t.Fatalf("put with an invalid alias: %d %s, want 400", rr.Code, rr.Body.String())
+		}
+	}
+	// Five bcrypt hashes at the default cost take well over 50ms; none should run.
+	if d := time.Since(start); d > 50*time.Millisecond {
+		t.Errorf("invalid updates took %s, so they were hashed", d)
+	}
+	if got, _ := store.Get(id); got.PasswordHash != "" {
+		t.Fatal("an invalid update set a password")
+	}
+}
+
 func TestThePreviewSecretPersistsInTheSettingsStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.db")
 	open := func() *settings.Store {
