@@ -50,6 +50,49 @@ func TestUnnamedSweepDetectorFlagsASweepRateOnly(t *testing.T) {
 	}
 }
 
+func TestUnnamedSweepDetectorBoundsOneCallersState(t *testing.T) {
+	d, now, logs := testDetector(t, 120, 60*time.Second)
+	pad := strings.Repeat("a", 2000)
+	// 1000 unique titles a second for 90s, past the window.
+	for i := 0; i < 90_000; i++ {
+		*now = now.Add(time.Millisecond)
+		flagged := d.sweeping("198.51.100.7", fmt.Sprintf("/poster/tt%d/%s", i, pad))
+		if i >= 119 && !flagged {
+			t.Fatalf("request %d of a sweep was not flagged", i)
+		}
+	}
+	c := d.callers[capAddressKey("198.51.100.7")]
+	if len(c.seen) > 120 || len(c.order) > 2*120 {
+		t.Fatalf("one caller holds %d titles and %d sightings, want at most 120 and 240", len(c.seen), len(c.order))
+	}
+	if got := strings.Count(logs.String(), "at a sweep's rate"); got != 1 {
+		t.Fatalf("a continuous sweep logged its crossing %d times, want once", got)
+	}
+	if strings.Contains(logs.String(), "dropped below") {
+		t.Fatal("a continuous sweep was reported as dropping below the rate")
+	}
+	*now = now.Add(30 * time.Second)
+	d.sweeping("198.51.100.7", "/poster/tt-slow.jpg")
+	*now = now.Add(31 * time.Second)
+	if d.sweeping("198.51.100.7", "/poster/tt-next.jpg") {
+		t.Fatal("still flagged after the sweep stopped for a window")
+	}
+	if !strings.Contains(logs.String(), "dropped below") {
+		t.Fatal("the drop below the rate was not logged")
+	}
+}
+
+func TestUnnamedSweepDetectorRepeatsDoNotGrowState(t *testing.T) {
+	d, _, _ := testDetector(t, 5, 10*time.Second)
+	for i := 0; i < 10_000; i++ {
+		d.sweeping("203.0.113.9", "/poster/tt1.jpg")
+	}
+	c := d.callers[capAddressKey("203.0.113.9")]
+	if len(c.seen) != 1 || len(c.order) > 2*5 {
+		t.Fatalf("one repeated title left %d titles and %d sightings", len(c.seen), len(c.order))
+	}
+}
+
 func TestUnnamedSweepDetectorKeysIPv6ByPrefix(t *testing.T) {
 	d, _, _ := testDetector(t, 3, 10*time.Second)
 	d.sweeping("2001:db8:1:2::1", "/poster/a.jpg")
