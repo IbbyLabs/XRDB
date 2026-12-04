@@ -2,6 +2,15 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.155.1](https://github.com/IbbyLabs/XRDB/compare/v3.155.0...v3.155.1) (2026-12-04)
+
+
+### Fixed
+
+* **profiles:** rate-limit setting a password on a passwordless profile ([294c863](https://github.com/IbbyLabs/XRDB/commit/294c86358e38cdce938b2069f79d2f765794db92))
+* **render:** keep cover resizes of extreme-aspect art to the crop ([be7f24f](https://github.com/IbbyLabs/XRDB/commit/be7f24f311e102c8d9ad9397db50977405bc7ac4))
+* **server:** bound the unnamed sweep detector's per-caller state ([1ad4a8e](https://github.com/IbbyLabs/XRDB/commit/1ad4a8e5f47eece7dce42a0bb4a2380bd1293fe2))
+
 ## [3.155.0](https://github.com/IbbyLabs/XRDB/compare/v3.154.3...v3.155.0) (2026-12-03)
 
 
