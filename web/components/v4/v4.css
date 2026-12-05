@@ -416,6 +416,8 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   .tpl.scroll-row > * { flex: 0 0 72%; }
   .cfg { padding-top: var(--s4); }
   .dock-shell { bottom: 0; margin-inline: calc(-1 * var(--gutter)); }
+  .cfg:has(.dock-shell) { padding-bottom: 0; }
+  main:has(.dock-shell) + .v4-foot { margin-top: var(--s5); }
   .dock { border-radius: var(--r-card) var(--r-card) 0 0; padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom)); }
   .dock.glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .dock p { flex: 1 1 0; font-size: var(--t-footnote); }
