@@ -2,6 +2,13 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.156.0](https://github.com/IbbyLabs/XRDB/compare/v3.155.1...v3.156.0) (2026-12-05)
+
+
+### Added
+
+* **server:** count no-UA callers per CF-Worker zone and log it ([86daf39](https://github.com/IbbyLabs/XRDB/commit/86daf391f036fbc400f14e6de47f2cce18c55532))
+
 ## [3.155.1](https://github.com/IbbyLabs/XRDB/compare/v3.155.0...v3.155.1) (2026-12-04)
 
 
