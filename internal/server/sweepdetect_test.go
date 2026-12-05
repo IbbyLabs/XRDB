@@ -28,24 +28,24 @@ func testDetector(t *testing.T, titles int, window time.Duration) (*unnamedSweep
 func TestUnnamedSweepDetectorFlagsASweepRateOnly(t *testing.T) {
 	d, now, logs := testDetector(t, 5, 10*time.Second)
 	for i := 0; i < 4; i++ {
-		if d.sweeping("203.0.113.9", fmt.Sprintf("/poster/tt%d.jpg", i)) {
+		if d.sweeping("203.0.113.9", "", fmt.Sprintf("/poster/tt%d.jpg", i)) {
 			t.Fatalf("flagged after %d titles, want only from the 5th", i+1)
 		}
 	}
-	if d.sweeping("203.0.113.9", "/poster/tt0.jpg") {
+	if d.sweeping("203.0.113.9", "", "/poster/tt0.jpg") {
 		t.Fatal("a repeated title counted as a new one")
 	}
-	if !d.sweeping("203.0.113.9", "/poster/tt4.jpg") {
+	if !d.sweeping("203.0.113.9", "", "/poster/tt4.jpg") {
 		t.Fatal("5 distinct titles in the window were not flagged")
 	}
-	if d.sweeping("198.51.100.1", "/poster/tt9.jpg") {
+	if d.sweeping("198.51.100.1", "", "/poster/tt9.jpg") {
 		t.Fatal("another address was flagged by the first one's rate")
 	}
 	if got := strings.Count(logs.String(), "at a sweep's rate"); got != 1 {
 		t.Fatalf("crossing logged %d times, want once", got)
 	}
 	*now = now.Add(11 * time.Second)
-	if d.sweeping("203.0.113.9", "/poster/tt10.jpg") {
+	if d.sweeping("203.0.113.9", "", "/poster/tt10.jpg") {
 		t.Fatal("still flagged after the window passed")
 	}
 }
@@ -56,7 +56,7 @@ func TestUnnamedSweepDetectorBoundsOneCallersState(t *testing.T) {
 	// 1000 unique titles a second for 90s, past the window.
 	for i := 0; i < 90_000; i++ {
 		*now = now.Add(time.Millisecond)
-		flagged := d.sweeping("198.51.100.7", fmt.Sprintf("/poster/tt%d/%s", i, pad))
+		flagged := d.sweeping("198.51.100.7", "", fmt.Sprintf("/poster/tt%d/%s", i, pad))
 		if i >= 119 && !flagged {
 			t.Fatalf("request %d of a sweep was not flagged", i)
 		}
@@ -72,9 +72,9 @@ func TestUnnamedSweepDetectorBoundsOneCallersState(t *testing.T) {
 		t.Fatal("a continuous sweep was reported as dropping below the rate")
 	}
 	*now = now.Add(30 * time.Second)
-	d.sweeping("198.51.100.7", "/poster/tt-slow.jpg")
+	d.sweeping("198.51.100.7", "", "/poster/tt-slow.jpg")
 	*now = now.Add(31 * time.Second)
-	if d.sweeping("198.51.100.7", "/poster/tt-next.jpg") {
+	if d.sweeping("198.51.100.7", "", "/poster/tt-next.jpg") {
 		t.Fatal("still flagged after the sweep stopped for a window")
 	}
 	if !strings.Contains(logs.String(), "dropped below") {
@@ -85,7 +85,7 @@ func TestUnnamedSweepDetectorBoundsOneCallersState(t *testing.T) {
 func TestUnnamedSweepDetectorRepeatsDoNotGrowState(t *testing.T) {
 	d, _, _ := testDetector(t, 5, 10*time.Second)
 	for i := 0; i < 10_000; i++ {
-		d.sweeping("203.0.113.9", "/poster/tt1.jpg")
+		d.sweeping("203.0.113.9", "", "/poster/tt1.jpg")
 	}
 	c := d.callers[capAddressKey("203.0.113.9")]
 	if len(c.seen) != 1 || len(c.order) > 2*5 {
@@ -95,9 +95,9 @@ func TestUnnamedSweepDetectorRepeatsDoNotGrowState(t *testing.T) {
 
 func TestUnnamedSweepDetectorKeysIPv6ByPrefix(t *testing.T) {
 	d, _, _ := testDetector(t, 3, 10*time.Second)
-	d.sweeping("2001:db8:1:2::1", "/poster/a.jpg")
-	d.sweeping("2001:db8:1:2::2", "/poster/b.jpg")
-	if !d.sweeping("2001:db8:1:2:ffff::3", "/poster/c.jpg") {
+	d.sweeping("2001:db8:1:2::1", "", "/poster/a.jpg")
+	d.sweeping("2001:db8:1:2::2", "", "/poster/b.jpg")
+	if !d.sweeping("2001:db8:1:2:ffff::3", "", "/poster/c.jpg") {
 		t.Fatal("titles spread across one /64 were not counted together")
 	}
 }
@@ -105,7 +105,7 @@ func TestUnnamedSweepDetectorKeysIPv6ByPrefix(t *testing.T) {
 func TestUnnamedSweepDetectorOffAtZero(t *testing.T) {
 	d, _, _ := testDetector(t, 0, 10*time.Second)
 	for i := 0; i < 100; i++ {
-		if d.sweeping("203.0.113.9", fmt.Sprintf("/poster/tt%d.jpg", i)) {
+		if d.sweeping("203.0.113.9", "", fmt.Sprintf("/poster/tt%d.jpg", i)) {
 			t.Fatal("flagged with the detector turned off")
 		}
 	}
@@ -113,9 +113,9 @@ func TestUnnamedSweepDetectorOffAtZero(t *testing.T) {
 
 func TestUnnamedSweepDetectorForgetsIdleCallers(t *testing.T) {
 	d, now, _ := testDetector(t, 3, time.Second)
-	d.sweeping("203.0.113.9", "/poster/a.jpg")
+	d.sweeping("203.0.113.9", "", "/poster/a.jpg")
 	*now = now.Add(3 * time.Second)
-	d.sweeping("198.51.100.1", "/poster/a.jpg")
+	d.sweeping("198.51.100.1", "", "/poster/a.jpg")
 	if len(d.callers) != 1 {
 		t.Fatalf("holding %d callers, want the idle one dropped", len(d.callers))
 	}
@@ -127,7 +127,7 @@ func TestUnnamedSweepDetectorOnlyLogsByDefault(t *testing.T) {
 	t.Setenv("XRDB_UNNAMED_SWEEP_ENFORCE", "")
 	d := newUnnamedSweepDetector(slog.New(slog.NewTextHandler(&buf, nil)))
 	for i := 0; i < 5; i++ {
-		if d.sweeping("203.0.113.9", fmt.Sprintf("/poster/tt%d.jpg", i)) {
+		if d.sweeping("203.0.113.9", "", fmt.Sprintf("/poster/tt%d.jpg", i)) {
 			t.Fatal("reclassified a caller without enforce set")
 		}
 	}
@@ -161,5 +161,27 @@ func TestAccessLogPacesAnUnnamedSweepAsBulk(t *testing.T) {
 	}
 	if got := get("/configure", ""); got != provider.CallerUnknown {
 		t.Fatalf("a non-render path classed %v, want unknown", got)
+	}
+}
+
+func TestUnnamedSweepDetectorCountsEachWorkerZoneApart(t *testing.T) {
+	d, _, logs := testDetector(t, 3, 10*time.Second)
+	d.sweeping("2a06:98c0:3600::1", "addon-a.example", "/poster/a.jpg")
+	d.sweeping("2a06:98c0:3600::2", "addon-b.example", "/poster/b.jpg")
+	if d.sweeping("2a06:98c0:3600::3", "addon-a.example", "/poster/c.jpg") {
+		t.Fatal("two Workers on one /64 were counted as one caller")
+	}
+	d.sweeping("2a06:98c0:3600::4", "Addon-A.example", "/poster/d.jpg")
+	if !strings.Contains(logs.String(), "worker=addon-a.example") {
+		t.Fatalf("crossing line does not name the Worker zone: %s", logs.String())
+	}
+}
+
+func TestWorkerZoneKeepsOnlyAHostName(t *testing.T) {
+	if got := workerZone("Evil.Example\nforged=1"); got != "evil.exampleforged1" {
+		t.Fatalf("workerZone kept unsafe characters: %q", got)
+	}
+	if got := workerZone(strings.Repeat("a", 300)); len(got) != 100 {
+		t.Fatalf("workerZone length = %d, want 100", len(got))
 	}
 }

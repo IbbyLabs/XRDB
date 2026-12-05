@@ -13,7 +13,7 @@ import (
 // unnamedSweepDetector spots a caller with no user agent asking for titles at a
 // catalogue sweep's rate. It only logs the crossing unless enforce is set, in
 // which case that caller is paced as a sweep instead of keeping a person's place. Callers are keyed by capAddressKey, so a sweep cannot spread
-// across the addresses of one IPv6 /64.
+// across the addresses of one IPv6 /64, and by the CF-Worker zone when Cloudflare names one, since many Workers share one egress /64.
 type unnamedSweepDetector struct {
 	logger  *slog.Logger
 	titles  int
@@ -61,13 +61,32 @@ func newUnnamedSweepDetector(logger *slog.Logger) *unnamedSweepDetector {
 	return d
 }
 
-// sweeping records one request for title from address and reports whether that
-// caller is past the sweep rate and should be paced as one.
-func (d *unnamedSweepDetector) sweeping(address, title string) bool {
+// workerZone is the CF-Worker header reduced to host-name characters, at most 100 of them.
+func workerZone(header string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(header) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '.' || r == '-' {
+			b.WriteRune(r)
+			if b.Len() == 100 {
+				break
+			}
+		}
+	}
+	return b.String()
+}
+
+// sweeping records one request for title from address (and the calling Worker's
+// zone, if any) and reports whether that caller is past the sweep rate and should
+// be paced as one.
+func (d *unnamedSweepDetector) sweeping(address, worker, title string) bool {
 	if d == nil || d.titles <= 0 || address == "" || title == "" {
 		return false
 	}
+	worker = workerZone(worker)
 	key := capAddressKey(address)
+	if worker != "" {
+		key += " worker=" + worker
+	}
 	now := d.now()
 	at := now.UnixNano()
 	h := fnv.New64a()
@@ -100,10 +119,10 @@ func (d *unnamedSweepDetector) sweeping(address, title string) bool {
 	over := len(c.seen) >= d.titles
 	if over && !c.flagged {
 		d.logger.Warn("A caller with no user agent is asking at a sweep's rate",
-			"address", key, "titles", len(c.seen), "window_ms", d.window.Milliseconds(), "paced_as_sweep", d.enforce)
+			"address", capAddressKey(address), "worker", worker, "titles", len(c.seen), "window_ms", d.window.Milliseconds(), "paced_as_sweep", d.enforce)
 	}
 	if !over && c.flagged {
-		d.logger.Info("A caller with no user agent dropped below the sweep rate", "address", key, "titles", len(c.seen))
+		d.logger.Info("A caller with no user agent dropped below the sweep rate", "address", capAddressKey(address), "worker", worker, "titles", len(c.seen))
 	}
 	c.flagged = over
 	return over && d.enforce
