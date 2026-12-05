@@ -173,6 +173,16 @@ export function ConfiguratorV4() {
   }, [sheetOpen]);
   useEffect(() => { if (!narrow) setSheetOpen(false); }, [narrow]); // eslint-disable-line react-hooks/set-state-in-effect
 
+  // The dock flattens into the page once the footer scrolls into view.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const foot = document.querySelector('footer');
+    if (!foot) return;
+    const io = new IntersectionObserver(([e]) => setSettled(e.isIntersecting));
+    io.observe(foot);
+    return () => io.disconnect();
+  }, []);
+
   const openSheet = (keyboard: boolean) => {
     setSheetOpen(true);
     requestAnimationFrame(() => {
@@ -303,13 +313,14 @@ export function ConfiguratorV4() {
 
               {route !== 'sections' && (
                 <nav className="sec-pager" aria-label={t('Section steps')}>
-                  {prev ? <a href={sectionHref(prev.id)} onClick={e => onSectionClick(e, prev.id, goTo)}><small>{t('Previous')}</small><b>{t(prev.title)}</b></a> : <span />}
-                  {next ? <a href={sectionHref(next.id)} onClick={e => onSectionClick(e, next.id, goTo)}><small>{t('Next')}</small><b>{t(next.title)}</b></a> : <span />}
+                  {prev ? <a className="pg-prev" href={sectionHref(prev.id)} onClick={e => onSectionClick(e, prev.id, goTo)}><small>{t('Previous')}</small><b>{t(prev.title)}</b><span className="pg-short" aria-hidden="true">‹ {t('Previous')}</span></a> : <span className="pg-prev" />}
+                  <span className="pg-dots" aria-hidden="true">{SECTIONS.map((x, i) => <i key={x.id} className={i === index ? 'on' : undefined} />)}</span>
+                  {next ? <a className="pg-next" href={sectionHref(next.id)} onClick={e => onSectionClick(e, next.id, goTo)}><small>{t('Next')}</small><b>{t(next.title)}</b><span className="pg-short" aria-hidden="true">{t('Next')} ›</span></a> : <span className="pg-next" />}
                 </nav>
               )}
             </div>
 
-            <div className="dock-shell">
+            <div className={`dock-shell${settled ? ' settled' : ''}`}>
               <Toast s={s} />
               <div className={`dock glass${dockAction ? ' has-action' : ''}`}>
                 <button ref={thumbRef} type="button" className={`dock-thumb${pending ? ' is-pending' : ''}`} data-field="action:backToPreview"
