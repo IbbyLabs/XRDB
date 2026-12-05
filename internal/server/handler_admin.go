@@ -733,7 +733,7 @@ func registerAdminRoutes(
 		// Kick off warming in the background; respond immediately.
 		ids := make([]string, len(body.IDs))
 		copy(ids, body.IDs)
-		go warmPosters(pipeline, renderCache, ids, mediaType, target, ttls)
+		go warmPosters(pipeline, renderCache, ids, mediaType, target, ttls, cfg.CacheWarm.Concurrency)
 
 		type warmResponse struct {
 			Accepted  int    `json:"accepted"`
@@ -743,8 +743,7 @@ func registerAdminRoutes(
 	})
 }
 
-// warmPosters renders each id into the cache. Runs in a goroutine.
-// Concurrency is limited to 4 to avoid hammering upstream APIs.
+// warmPosters renders each id into the cache, concurrency at a time. Runs in a goroutine.
 func warmPosters(
 	pipeline *compose.Pipeline,
 	renderCache *cache.Cache,
@@ -752,8 +751,9 @@ func warmPosters(
 	mediaType string,
 	target warmTarget,
 	ttls *ttlStore,
+	concurrency int,
 ) {
-	const concurrency = 4
+	concurrency = max(concurrency, 1)
 	sem := make(chan struct{}, concurrency)
 	for _, id := range ids {
 		sem <- struct{}{}

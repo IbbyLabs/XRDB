@@ -73,3 +73,19 @@ func TestEnvTruthyAcceptsTheUsualSpellings(t *testing.T) {
 		}
 	}
 }
+
+func TestCacheWarmConcurrencyDefaultsToFourAndTakesTheSetting(t *testing.T) {
+	if got := cacheWarmFromEnv().Concurrency; got != 4 {
+		t.Errorf("default concurrency = %d, want 4", got)
+	}
+	t.Setenv("XRDB_CACHE_WARM_CONCURRENCY", "1")
+	if got := cacheWarmFromEnv().Concurrency; got != 1 {
+		t.Errorf("concurrency = %d, want 1", got)
+	}
+	for _, bad := range []string{"0", "-2", "two"} {
+		t.Setenv("XRDB_CACHE_WARM_CONCURRENCY", bad)
+		if got := cacheWarmFromEnv().Concurrency; got != 4 {
+			t.Errorf("%q gave concurrency %d, want the default 4", bad, got)
+		}
+	}
+}

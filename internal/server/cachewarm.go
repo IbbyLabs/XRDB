@@ -52,7 +52,7 @@ func warmCatalogues(
 			continue
 		}
 		if len(paths) > 0 {
-			served, failed := warmByURL(ctx, run.dispatch, run.apiKey, paths)
+			served, failed := warmByURL(ctx, run.dispatch, run.apiKey, paths, cw.Concurrency)
 			logger.InfoContext(ctx, "Warmed a catalogue's artwork URLs",
 				"surface", surface, "served", served, "failed", failed)
 		}
@@ -65,7 +65,7 @@ func warmCatalogues(
 				"surface", surface, "profile", cw.Profile, "error", err)
 			continue
 		}
-		warmPosters(pipeline, renderCache, ids, surface, target, ttls)
+		warmPosters(pipeline, renderCache, ids, surface, target, ttls, cw.Concurrency)
 	}
 	return submitted
 }
@@ -116,7 +116,7 @@ func StartCacheWarmSchedule(
 	go func() {
 		logger.InfoContext(ctx, "Cache warming is on",
 			"surfaces", len(cw.Surfaces()), "max_items", cw.MaxItems,
-			"interval_hours", cw.Interval.Hours(), "profile", cw.Profile)
+			"interval_hours", cw.Interval.Hours(), "profile", cw.Profile, "concurrency", cw.Concurrency)
 		warmCatalogues(ctx, cw, client, pipeline, renderCache, ttls, logger, run)
 
 		ticker := time.NewTicker(cw.Interval)

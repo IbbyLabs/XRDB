@@ -43,11 +43,16 @@ type CacheWarm struct {
 	// Profile is the profile id or alias the warm renders with; empty takes the
 	// instance default profile.
 	Profile string
+	// Concurrency is how many warm renders run at once.
+	Concurrency int
 }
 
 // cacheWarmFromEnv reads the warm schedule. Everything is off unless
 // XRDB_CACHE_WARM_ENABLED says otherwise, so an instance nobody configured
 // spends nothing on it.
+// defaultWarmConcurrency is how many warm renders run at once when unset.
+const defaultWarmConcurrency = 4
+
 func cacheWarmFromEnv() CacheWarm {
 	w := CacheWarm{
 		Enabled:      envTruthy("XRDB_CACHE_WARM_ENABLED"),
@@ -57,6 +62,12 @@ func cacheWarmFromEnv() CacheWarm {
 		MaxItems:     200,
 		Interval:     24 * time.Hour,
 		Profile:      strings.TrimSpace(os.Getenv("XRDB_CACHE_WARM_PROFILE")),
+		Concurrency:  defaultWarmConcurrency,
+	}
+	if raw := os.Getenv("XRDB_CACHE_WARM_CONCURRENCY"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 1 {
+			w.Concurrency = n
+		}
 	}
 	if raw := os.Getenv("XRDB_CACHE_WARM_MAX_ITEMS"); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n > 0 {

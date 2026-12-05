@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -116,5 +117,30 @@ func TestAWarmRequestIsASweepAndOnlyTheWarmerCanMakeOne(t *testing.T) {
 	h.ServeHTTP(httptest.NewRecorder(), req)
 	if warmSeen {
 		t.Error("an outside request was marked as a warm request")
+	}
+}
+
+func TestWarmByURLRunsNoMoreThanTheConfiguredRendersAtOnce(t *testing.T) {
+	for _, limit := range []int{1, 2, 0} {
+		var inFlight, peak atomic.Int32
+		h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			n := inFlight.Add(1)
+			for {
+				p := peak.Load()
+				if n <= p || peak.CompareAndSwap(p, n) {
+					break
+				}
+			}
+			time.Sleep(15 * time.Millisecond)
+			inFlight.Add(-1)
+			w.Header().Set("Content-Type", "image/jpeg")
+			_, _ = w.Write([]byte{0xff, 0xd8, 0xff})
+		})
+		paths := []string{"/poster/a.jpg", "/poster/b.jpg", "/poster/c.jpg", "/poster/d.jpg", "/poster/e.jpg", "/poster/f.jpg"}
+		warmByURL(context.Background(), h, "", paths, limit)
+		want := int32(max(limit, 1))
+		if got := peak.Load(); got > want {
+			t.Errorf("limit %d: %d renders ran at once, want at most %d", limit, got, want)
+		}
 	}
 }
