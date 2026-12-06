@@ -15,7 +15,7 @@ import (
 )
 
 const parkTestSource = "parktest"
-const parkTestKey = "owner-secret-key-0123456789"
+const parkTestKey = "fixture-owner-k-aaaa"
 
 type parkFixture struct {
 	hits   atomic.Int64
