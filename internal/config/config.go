@@ -192,6 +192,9 @@ type Config struct {
 	// RenderTimingSample reports one render in n phase breakdowns at info, so a
 	// live instance can be asked where its time goes without debug's volume.
 	RenderTimingSample int
+	// RatingsBackfillQueue bounds the titles waiting for a background fetch
+	// after a pacing queue held them out of a render. 0 turns it off.
+	RatingsBackfillQueue int
 	// StreamBudget is how long a render waits for that call before drawing the
 	// picked badges unverified. Sized to an addon answering from its own cache;
 	// the call carries on without the render and warms the next one.
@@ -454,6 +457,23 @@ func streamAddonURL() string {
 	return raw
 }
 
+// defaultRatingsBackfillQueue is the backfill queue bound when unset.
+const defaultRatingsBackfillQueue = 256
+
+// ratingsBackfillQueueFromEnv reads XRDB_RATINGS_BACKFILL_QUEUE. 0 turns the
+// backfill off; a negative or unreadable value keeps the default.
+func ratingsBackfillQueueFromEnv() int {
+	raw := strings.TrimSpace(os.Getenv("XRDB_RATINGS_BACKFILL_QUEUE"))
+	if raw == "" {
+		return defaultRatingsBackfillQueue
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return defaultRatingsBackfillQueue
+	}
+	return n
+}
+
 func Load() Config {
 	trendingDepth := 100
 	if raw := os.Getenv("XRDB_TRENDING_DEPTH"); raw != "" {
@@ -556,6 +576,8 @@ func Load() Config {
 			renderTimingSample = n
 		}
 	}
+
+	ratingsBackfillQueue := ratingsBackfillQueueFromEnv()
 
 	streamBudget := 300 * time.Millisecond
 	if raw := os.Getenv("XRDB_STREAM_BUDGET_MS"); raw != "" {
@@ -738,6 +760,7 @@ func Load() Config {
 		StreamTimeout:         streamTimeout,
 		StreamBudget:          streamBudget,
 		RenderTimingSample:    renderTimingSample,
+		RatingsBackfillQueue:  ratingsBackfillQueue,
 		StreamCacheTTL:        streamCacheTTL,
 		CacheTTL:              cacheTTL,
 		DegradedCacheTTL:      degradedCacheTTL,

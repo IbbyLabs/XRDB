@@ -135,6 +135,8 @@ type Pipeline struct {
 	ratingSourceNames atomic.Value
 	fetcher           imageFetcher
 	logger            *slog.Logger
+	// backfill fetches titles held out by a pacing queue. Nil leaves it off.
+	backfill *ratingsBackfill
 	// marks holds the custom rating marks profiles supply. Optional: nil
 	// draws the bundled marks only.
 	marks *customMarkStore
@@ -3252,7 +3254,8 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 						"owner_keyed", provider.HasOwnerKey(ctx, prov.Name())}
 					if gate == provider.GatePacerBacklog {
 						attrs = append(attrs, "min_interval_ms",
-							provider.PacedInterval(prov.Name()).Milliseconds())
+							provider.PacedInterval(prov.Name()).Milliseconds(),
+							"backfill", p.queueBackfill(ctx, prov, req, artwork))
 					}
 					// Which constraint set the rate that refused. A spent day and
 					// a configured ceiling produce the same gate and want opposite

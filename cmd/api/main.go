@@ -334,6 +334,8 @@ func main() {
 	// writer is enabled and an interval is set.
 	scheduleCtx, stopSchedule := context.WithCancel(context.Background())
 	defer stopSchedule()
+	// Started before anything renders, so no render reads it half set up.
+	pipeline.StartRatingsBackfill(scheduleCtx, cfg.RatingsBackfillQueue, logger)
 	server.StartFolderWriterSchedule(scheduleCtx, cfg, pipeline, store, logger)
 	server.StartCacheWarmSchedule(scheduleCtx, cfg, store, handler, pipeline, renderCache, logger)
 	server.StartStatusPanel(scheduleCtx, cfg, pipeline, logger)
@@ -391,6 +393,7 @@ func main() {
 	if err := srv.Shutdown(ctx); err != nil {
 		logger.Error("Graceful shutdown failed", "error", err)
 	}
+	pipeline.StopRatingsBackfill()
 }
 
 // logProviderReadiness reports which providers hold credentials. Keyless
