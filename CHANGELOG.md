@@ -2,6 +2,15 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.156.0](https://github.com/IbbyLabs/XRDB/compare/v3.155.1...v3.156.0) (2026-12-06)
+
+
+### Added
+
+* **ratings:** owner-key parking and background fetch for held titles ([52d7cc7](https://github.com/IbbyLabs/XRDB/commit/52d7cc730779072ebd3025915a3ec5307b8c451c))
+* **server:** count no-UA callers per CF-Worker zone and log it ([86daf39](https://github.com/IbbyLabs/XRDB/commit/86daf391f036fbc400f14e6de47f2cce18c55532))
+* **warm:** set how many renders cache warming runs at once (FR-248) ([981cefe](https://github.com/IbbyLabs/XRDB/commit/981cefe3d19fb26a8f5266adecc4d71eddd3cf19))
+
 ## [3.155.1](https://github.com/IbbyLabs/XRDB/compare/v3.155.0...v3.155.1) (2026-12-04)
 
 
