@@ -80,7 +80,12 @@ func (c *ratingsCache) heldOutReason(key string) string {
 
 // logEmptyBadge writes the one line naming why a source's badge is empty.
 func (p *Pipeline) logEmptyBadge(ctx context.Context, source, mediaID, reason string, err error) {
-	if reason == "" || !p.log().Enabled(ctx, slog.LevelInfo) {
+	// A title with no rating at a source is routine, so it logs at debug.
+	level := slog.LevelInfo
+	if reason == emptyNoRating {
+		level = slog.LevelDebug
+	}
+	if reason == "" || !p.log().Enabled(ctx, level) {
 		return
 	}
 	attrs := []any{"id", logging.RequestID(ctx), "source", source, "media_id", mediaID,
@@ -91,5 +96,5 @@ func (p *Pipeline) logEmptyBadge(ctx context.Context, source, mediaID, reason st
 	if reason == emptyError {
 		attrs = append(attrs, "error", provider.ErrorSummary(err))
 	}
-	p.log().InfoContext(ctx, "A rating badge is left empty", attrs...)
+	p.log().Log(ctx, level, "A rating badge is left empty", attrs...)
 }

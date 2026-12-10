@@ -3158,7 +3158,7 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 	}
 	skip := redundantAfter(called, covered, req.Config, req.ContentType, done)
 	if len(skip) > 0 {
-		p.log().InfoContext(ctx, "Skipped rating suppliers a free source already answered for",
+		p.log().DebugContext(ctx, "Skipped rating suppliers a free source already answered for",
 			"id", logging.RequestID(ctx), "media_id", req.MediaID, "skipped", len(skip))
 	}
 

@@ -100,7 +100,11 @@ func TestHeldOutEmptyBadgesAreClassified(t *testing.T) {
 				if got := empty[0]["empty_reason"]; got != tc.reason {
 					t.Errorf("empty_reason = %v, want %s", got, tc.reason)
 				}
-				if empty[0]["source"] != "imdb" || empty[0]["media_id"] != "tt1" || empty[0]["level"] != "INFO" {
+				wantLevel := "INFO"
+				if tc.reason == emptyNoRating {
+					wantLevel = "DEBUG"
+				}
+				if empty[0]["source"] != "imdb" || empty[0]["media_id"] != "tt1" || empty[0]["level"] != wantLevel {
 					t.Errorf("empty-badge line = %v", empty[0])
 				}
 			}
@@ -208,7 +212,7 @@ func TestEmptyBadgeLineCarriesARedactedErrorOnlyForFaults(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			p := &Pipeline{logger: slog.New(slog.NewJSONHandler(&buf, nil))}
+			p := &Pipeline{logger: slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
 
 			p.logEmptyBadge(context.Background(), "imdb", "tt1", tc.reason, tc.err)
 
@@ -222,6 +226,30 @@ func TestEmptyBadgeLineCarriesARedactedErrorOnlyForFaults(t *testing.T) {
 			}
 			if ok && (strings.Contains(got, "s3cret") || strings.Contains(got, "apikey") || got == "") {
 				t.Errorf("error attribute = %q, want a redacted summary", got)
+			}
+		})
+	}
+}
+
+func TestEmptyBadgeForNoRatingIsDebugAndFaultsStayAtInfo(t *testing.T) {
+	cases := []struct {
+		reason string
+		err    error
+		want   int
+	}{
+		{emptyNoRating, provider.HTTPFault("imdb", 404), 0},
+		{emptyError, errors.New("imdb: dial tcp: refused"), 1},
+		{emptyTimeout, context.DeadlineExceeded, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.reason, func(t *testing.T) {
+			var buf bytes.Buffer
+			p := &Pipeline{logger: slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))}
+
+			p.logEmptyBadge(context.Background(), "imdb", "tt1", tc.reason, tc.err)
+
+			if got := len(emptyLines(logLinesFrom(t, &buf))); got != tc.want {
+				t.Fatalf("%d empty-badge lines at info, want %d", got, tc.want)
 			}
 		})
 	}

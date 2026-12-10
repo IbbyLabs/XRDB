@@ -47,7 +47,7 @@ func (a *answersThenRefuses) stop() {
 // cache's 106,735, so the small one evicts while the large one keeps the answer.
 func heldOutPipeline(t *testing.T, buf *bytes.Buffer, source *answersThenRefuses) (*Pipeline, *provider.HealthTracker, imageconfig.Config) {
 	t.Helper()
-	logger := slog.New(slog.NewJSONHandler(buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	logger := slog.New(slog.NewJSONHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	reg := provider.NewRegistry()
 	reg.Register(&provider.StubProvider{
 		ProviderName: "tmdb",
