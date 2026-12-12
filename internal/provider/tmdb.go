@@ -335,6 +335,19 @@ func (t *TMDB) IdentifyEpisode(ctx context.Context, id string) (string, int, int
 	return match.ID, match.Season, match.Episode, true, nil
 }
 
+// resolveSeriesID is resolveID for callers that go on to read /tv/. TMDB numbers
+// films and series separately, so a film's number there names an unrelated show.
+func (t *TMDB) resolveSeriesID(ctx context.Context, id string) (string, error) {
+	tmdbID, kind, _, _, err := t.resolveID(ctx, "series", id)
+	if err != nil {
+		return "", err
+	}
+	if kind != "tv" {
+		return "", fmt.Errorf("tmdb: %q is a film: %w", id, ErrEpisodeNotFound)
+	}
+	return tmdbID, nil
+}
+
 // SeasonCount returns how many seasons TMDB lists for a series, and false when
 // it cannot say.
 //
@@ -347,7 +360,7 @@ func (t *TMDB) SeasonCount(ctx context.Context, seriesID string) (int, bool) {
 	}
 	// seriesID may be a tt-id, as it may be for FetchEpisode beside it, so it is
 	// resolved rather than pasted into the path.
-	tmdbID, _, _, _, err := t.resolveID(ctx, "series", seriesID)
+	tmdbID, err := t.resolveSeriesID(ctx, seriesID)
 	if err != nil {
 		return 0, false
 	}
@@ -366,7 +379,7 @@ func (t *TMDB) OnlySeasonEpisodes(ctx context.Context, seriesID string) (int, bo
 	if apiKey, readToken := t.credentials(ctx); apiKey == "" && readToken == "" {
 		return 0, false
 	}
-	tmdbID, _, _, _, err := t.resolveID(ctx, "series", seriesID)
+	tmdbID, err := t.resolveSeriesID(ctx, seriesID)
 	if err != nil {
 		return 0, false
 	}
@@ -402,7 +415,7 @@ func (t *TMDB) LocateEpisode(ctx context.Context, seriesID string, season, episo
 	if apiKey, readToken := t.credentials(ctx); apiKey == "" && readToken == "" {
 		return 0, 0, false
 	}
-	tmdbID, _, _, _, err := t.resolveID(ctx, "series", seriesID)
+	tmdbID, err := t.resolveSeriesID(ctx, seriesID)
 	if err != nil {
 		return 0, 0, false
 	}
@@ -641,7 +654,7 @@ func (t *TMDB) FetchEpisode(ctx context.Context, seriesID string, season, episod
 	if apiKey == "" && readToken == "" {
 		return nil, fmt.Errorf("tmdb: no api key or read token configured: %w", ErrNotConfigured)
 	}
-	tmdbID, _, _, _, err := t.resolveID(ctx, "series", seriesID)
+	tmdbID, err := t.resolveSeriesID(ctx, seriesID)
 	if err != nil {
 		return nil, fmt.Errorf("tmdb: resolve series %q: %w", seriesID, err)
 	}
