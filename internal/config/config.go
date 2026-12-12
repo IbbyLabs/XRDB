@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"xrdb_rewrite/internal/quiethours"
 )
 
 // DefaultLogLevel is the verbosity used when neither XRDB_LOG_LEVEL nor a
@@ -148,6 +150,11 @@ func (w CacheWarm) Surfaces() map[string]string {
 type Config struct {
 	// CacheWarm pre-renders an addon's catalogues on a schedule.
 	CacheWarm CacheWarm
+	// QuietHours is the local-time window heavy background jobs start in.
+	QuietHours quiethours.Window
+	// QuietHoursRaw and QuietHoursErr hold a rejected XRDB_QUIET_HOURS for the startup warning.
+	QuietHoursRaw string
+	QuietHoursErr error
 	// StatusPanel keeps a public panel naming the sources a render cannot reach.
 	StatusPanel StatusPanel
 	Address     string
@@ -747,7 +754,12 @@ func Load() Config {
 			drain = time.Duration(sec * float64(time.Second))
 		}
 	}
+	quietRaw := os.Getenv("XRDB_QUIET_HOURS")
+	quietHours, quietErr := quiethours.Parse(quietRaw)
 	return Config{
+		QuietHours:            quietHours,
+		QuietHoursRaw:         quietRaw,
+		QuietHoursErr:         quietErr,
 		Drain:                 drain,
 		CacheWarm:             cacheWarmFromEnv(),
 		StatusPanel:           statusPanelFromEnv(filepath.Dir(dbPath)),
