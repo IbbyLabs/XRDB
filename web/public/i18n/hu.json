@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "A profil események, mint a Trakt kapcsolás vagy bontás, a profilazonosítóval naplózódnak. Címek kérésenként memóriában számolódnak a korlátozások betartásához.",
  "Profile exported": "Profil exportálva",
  "Profile password": "Profil jelszó",
- "Profile saved — your config key is \"{key}\"": "Profil mentve — a konfigurációs kulcsod: \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "Profil mentve — a konfigurációs kulcsod: \"{key}\"",
  "Profile updated": "Profil frissítve",
  "Profiles": "Profilok",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "A profilok nem vihetők át. Itt mentett profil itt marad, és minden általa használt művészeti URL továbbra is működik.",

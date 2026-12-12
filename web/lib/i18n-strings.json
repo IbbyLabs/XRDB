@@ -1155,7 +1155,7 @@
   "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.",
   "Profile exported",
   "Profile password",
-  "Profile saved — your config key is \"{key}\"",
+  "Profile saved. Your config key is \"{key}\"",
   "Profile updated",
   "Profiles",
   "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.",

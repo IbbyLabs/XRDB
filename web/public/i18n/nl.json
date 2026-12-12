@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "Profielgebeurtenissen, zoals koppelen of ontkoppelen van Trakt, worden gelogd met profiel-ID. Verzoeken per adres worden in geheugen geteld om limieten af te dwingen.",
  "Profile exported": "Profiel geëxporteerd",
  "Profile password": "Profiel wachtwoord",
- "Profile saved — your config key is \"{key}\"": "Profiel opgeslagen — je config sleutel is \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "Profiel opgeslagen — je config sleutel is \"{key}\"",
  "Profile updated": "Profiel bijgewerkt",
  "Profiles": "Profielen",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "Profielen worden niet overgedragen. Eén hier opgeslagen blijft hier, en elke artwork-URL die het voedt blijft werken.",

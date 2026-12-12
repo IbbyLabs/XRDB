@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "Τα γεγονότα προφίλ, όπως η σύνδεση ή αποσύνδεση Trakt, καταγράφονται με το ID προφίλ. Τα αιτήματα ανά διεύθυνση μετρώνται στη μνήμη για επιβολή ορίων ρυθμού.",
  "Profile exported": "Το προφίλ εξήχθη",
  "Profile password": "Κωδικός προφίλ",
- "Profile saved — your config key is \"{key}\"": "Το προφίλ αποθηκεύτηκε — το κλειδί ρυθμίσεων είναι \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "Το προφίλ αποθηκεύτηκε — το κλειδί ρυθμίσεων είναι \"{key}\"",
  "Profile updated": "Το προφίλ ενημερώθηκε",
  "Profiles": "Προφίλ",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "Τα προφίλ δεν μεταφέρονται. Ένα που αποθηκεύτηκε εδώ μένει εδώ, και κάθε URL έργου που παρέχει συνεχίζει να λειτουργεί.",

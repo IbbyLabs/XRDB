@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "ప్రొఫైల్ ఈవెంట్లు, ఉదాహరణకు Trakt లింక్ లేదా అన్‌లింక్, ప్రొఫైల్ IDతో లాగ్ అవుతాయి. అడ్రస్ ప్రకారం అభ్యర్థనలు మెమరీలో లెక్కించబడతాయి రేట్ పరిమితులు అమలు చేయడానికి.",
  "Profile exported": "ప్రొఫైల్ ఎగుమతి చేయబడింది",
  "Profile password": "ప్రొఫైల్ పాస్వర్డ్",
- "Profile saved — your config key is \"{key}\"": "ప్రొఫైల్ సేవ్ చేయబడింది — మీ కాన్ఫిగ్ కీ \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "ప్రొఫైల్ సేవ్ చేయబడింది — మీ కాన్ఫిగ్ కీ \"{key}\"",
  "Profile updated": "ప్రొఫైల్ నవీకరించబడింది",
  "Profiles": "ప్రొఫైల్స్",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "ప్రొఫైల్స్ క్రాస్-క్యారీ చేయబడవు. ఇక్కడ సేవ్ చేసినది ఇక్కడే ఉంటుంది, మరియు అది అందించే ప్రతి ఆర్ట్‌వర్క్ URL పనిచేస్తూనే ఉంటుంది.",

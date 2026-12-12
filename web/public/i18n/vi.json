@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "Sự kiện hồ sơ, như liên kết hoặc hủy liên kết Trakt, được ghi lại với ID hồ sơ. Yêu cầu theo địa chỉ được đếm trong bộ nhớ để áp giới hạn.",
  "Profile exported": "Hồ sơ đã xuất",
  "Profile password": "Mật khẩu hồ sơ",
- "Profile saved — your config key is \"{key}\"": "Hồ sơ đã lưu — khóa cấu hình của bạn là \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "Hồ sơ đã lưu — khóa cấu hình của bạn là \"{key}\"",
  "Profile updated": "Hồ sơ đã cập nhật",
  "Profiles": "Hồ sơ",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "Hồ sơ không chuyển qua nơi khác. Một hồ sơ lưu ở đây sẽ ở lại đây, và mọi URL hình ảnh nó cung cấp vẫn hoạt động.",

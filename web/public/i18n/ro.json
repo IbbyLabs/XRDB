@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "Evenimentele profilului, cum ar fi conectarea sau deconectarea Trakt, sunt înregistrate cu ID-ul profilului. Cererile pe adresă sunt numărate în memorie pentru a aplica limitele de rată.",
  "Profile exported": "Profil exportat",
  "Profile password": "Parola profilului",
- "Profile saved — your config key is \"{key}\"": "Profil salvat — cheia ta de configurare este „{key}”",
+ "Profile saved. Your config key is \"{key}\"": "Profil salvat — cheia ta de configurare este „{key}”",
  "Profile updated": "Profil actualizat",
  "Profiles": "Profiluri",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "Profilurile nu se transferă. Unul salvat aici rămâne aici, iar orice URL de artă pe care îl folosește continuă să funcționeze.",

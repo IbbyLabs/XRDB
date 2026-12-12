@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "प्रोफ़ाइल घटनाएँ, जैसे Trakt लिंक या अनलिंक, प्रोफ़ाइल ID के साथ लॉग होती हैं। प्रति पता अनुरोध मेमोरी में गिने जाते हैं ताकि दर सीमाएँ लागू हों।",
  "Profile exported": "प्रोफ़ाइल निर्यात की गई",
  "Profile password": "प्रोफ़ाइल पासवर्ड",
- "Profile saved — your config key is \"{key}\"": "प्रोफ़ाइल सहेजी गई — आपका कन्फ़िग कुंजी \"{key}\" है",
+ "Profile saved. Your config key is \"{key}\"": "प्रोफ़ाइल सहेजी गई — आपका कन्फ़िग कुंजी \"{key}\" है",
  "Profile updated": "प्रोफ़ाइल अपडेट की गई",
  "Profiles": "प्रोफ़ाइल",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "प्रोफ़ाइल्स पार नहीं होतीं। यहाँ सहेजी गई एक यहाँ रहती है, और हर आर्टवर्क URL जो यह प्रदान करता है काम करता रहता है।",

@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "رویدادهای پروفایل، مانند اتصال یا قطع اتصال Trakt، با شناسه پروفایل ثبت می‌شوند. درخواست‌ها به ازای هر آدرس در حافظه شمارش می‌شوند تا محدودیت نرخ اعمال شود.",
  "Profile exported": "پروفایل صادر شد",
  "Profile password": "رمز عبور پروفایل",
- "Profile saved — your config key is \"{key}\"": "پروفایل ذخیره شد — کلید پیکربندی شما \"{key}\" است",
+ "Profile saved. Your config key is \"{key}\"": "پروفایل ذخیره شد — کلید پیکربندی شما \"{key}\" است",
  "Profile updated": "پروفایل به‌روزرسانی شد",
  "Profiles": "پروفایل‌ها",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "پروفایل‌ها منتقل نمی‌شوند. هر پروفایل ذخیره‌شده اینجا می‌ماند و هر URL اثر هنری که می‌دهد همچنان کار می‌کند.",

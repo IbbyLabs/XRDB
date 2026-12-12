@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "சுயவிவர நிகழ்வுகள், Trakt இணைப்பு அல்லது துண்டிப்பு போன்றவை சுயவிவர ஐடியுடன் பதிவு செய்யப்படும். முகவரிக்கு ஏற்ப கோரிக்கைகள் நினைவகத்தில் எண்ணப்படும், விகித வரம்புகளை அமல்படுத்த.",
  "Profile exported": "சுயவிவரம் ஏற்றுமதி செய்யப்பட்டது",
  "Profile password": "சுயவிவர கடவுச்சொல்",
- "Profile saved — your config key is \"{key}\"": "சுயவிவரம் சேமிக்கப்பட்டது — உங்கள் கான்பிக் விசை \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "சுயவிவரம் சேமிக்கப்பட்டது — உங்கள் கான்பிக் விசை \"{key}\"",
  "Profile updated": "சுயவிவரம் புதுப்பிக்கப்பட்டது",
  "Profiles": "சுயவிவரங்கள்",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "சுயவிவரங்கள் கடத்தப்படாது. இங்கே சேமிக்கப்பட்ட ஒன்று இங்கே இருக்கும், மற்றும் அது வழங்கும் ஒவ்வொரு கலை URL இலும் வேலை செய்யும்.",

@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "Los eventos de perfil, como vincular o desvincular Trakt, se registran con el ID del perfil. Las solicitudes por dirección se cuentan en memoria para aplicar límites de tasa.",
  "Profile exported": "Perfil exportado",
  "Profile password": "Contraseña del perfil",
- "Profile saved — your config key is \"{key}\"": "Perfil guardado — tu clave de configuración es \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "Perfil guardado — tu clave de configuración es \"{key}\"",
  "Profile updated": "Perfil actualizado",
  "Profiles": "Perfiles",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "Los perfiles no se transfieren. Uno guardado aquí se queda aquí, y cada URL de arte que alimenta sigue funcionando.",

@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "Peristiwa profil, seperti menghubungkan atau memutus Trakt, dicatat dengan ID profil. Permintaan per alamat dihitung di memori untuk menegakkan batas kecepatan.",
  "Profile exported": "Profil diekspor",
  "Profile password": "Kata sandi profil",
- "Profile saved — your config key is \"{key}\"": "Profil disimpan — kunci konfigurasi Anda adalah \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "Profil disimpan — kunci konfigurasi Anda adalah \"{key}\"",
  "Profile updated": "Profil diperbarui",
  "Profiles": "Profil",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "Profil tidak dibawa ke tempat lain. Yang disimpan di sini tetap di sini, dan setiap URL karya seni yang diberikannya tetap berfungsi.",

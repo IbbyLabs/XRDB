@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "プロフィールイベント（Trakt連携など）はプロフィールIDと共に記録。アドレスごとのリクエストはメモリでカウントしレート制限を適用。",
  "Profile exported": "プロファイルがエクスポートされました",
  "Profile password": "プロファイルパスワード",
- "Profile saved — your config key is \"{key}\"": "プロファイルが保存されました — あなたの設定キーは「{key}」です",
+ "Profile saved. Your config key is \"{key}\"": "プロファイルが保存されました — あなたの設定キーは「{key}」です",
  "Profile updated": "プロファイルが更新されました",
  "Profiles": "プロフィール",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "プロファイルは持ち越されません。ここに保存されたものはここに留まり、供給するすべてのアートワークURLは動作し続けます。",

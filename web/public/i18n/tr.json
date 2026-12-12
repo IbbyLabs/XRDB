@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "Profil etkinlikleri, örneğin Trakt bağlama veya bağlantı kaldırma, profil ID ile kaydedilir. Adres başına istekler bellek içinde sayılır ve hız sınırları uygulanır.",
  "Profile exported": "Profil dışa aktarıldı",
  "Profile password": "Profil şifresi",
- "Profile saved — your config key is \"{key}\"": "Profil kaydedildi — yapılandırma anahtarınız \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "Profil kaydedildi — yapılandırma anahtarınız \"{key}\"",
  "Profile updated": "Profil güncellendi",
  "Profiles": "Profiller",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "Profiller taşınmaz. Burada kaydedilen bir profil burada kalır ve beslediği her sanat URL'si çalışmaya devam eder.",

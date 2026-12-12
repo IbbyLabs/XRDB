@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "אירועי פרופיל, כמו קישור או ניתוק Trakt, מתועדים עם מזהה הפרופיל. בקשות לפי כתובת נספרות בזיכרון לאכיפת מגבלות קצב.",
  "Profile exported": "הפרופיל יובא",
  "Profile password": "סיסמת פרופיל",
- "Profile saved — your config key is \"{key}\"": "הפרופיל נשמר — מפתח ההגדרות שלך הוא \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "הפרופיל נשמר — מפתח ההגדרות שלך הוא \"{key}\"",
  "Profile updated": "הפרופיל עודכן",
  "Profiles": "פרופילים",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "פרופילים אינם נישאים. אחד שנשמר כאן נשאר כאן, וכל כתובת URL של יצירת אמנות שהוא מספק ממשיכה לעבוד.",

@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "個人資料事件，如連結或取消連結 Trakt，會以個人資料 ID 記錄。每個地址的請求數會在記憶體中計數以執行速率限制。",
  "Profile exported": "設定檔已匯出",
  "Profile password": "設定檔密碼",
- "Profile saved — your config key is \"{key}\"": "設定檔已儲存 — 您的設定金鑰是「{key}」",
+ "Profile saved. Your config key is \"{key}\"": "設定檔已儲存 — 您的設定金鑰是「{key}」",
  "Profile updated": "設定檔已更新",
  "Profiles": "個人資料",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "設定檔不會跨裝置同步。儲存在此處的設定檔留在這裡，且其提供的每個藝術圖 URL 都持續有效。",

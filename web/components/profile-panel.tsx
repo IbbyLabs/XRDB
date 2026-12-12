@@ -207,7 +207,7 @@ export function useProfile({
         key: created.alias || created.id,
         name: created.name || created.alias || created.id,
       }));
-      flash('success', t('Profile saved — your config key is "{key}"', { key: created.alias || created.id }), { persist: true });
+      flash('success', t('Profile saved. Your config key is "{key}"', { key: created.alias || created.id }), { persist: true });
     } catch (e) {
       flash('error', (e as Error).message);
     } finally {

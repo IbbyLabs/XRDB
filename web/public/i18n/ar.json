@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "تُسجل أحداث الملف الشخصي، مثل ربط أو فك ربط Trakt، بمعرف الملف الشخصي. تُحسب الطلبات لكل عنوان في الذاكرة لفرض حدود المعدل.",
  "Profile exported": "تم تصدير الملف الشخصي",
  "Profile password": "كلمة مرور الملف الشخصي",
- "Profile saved — your config key is \"{key}\"": "تم حفظ الملف الشخصي — مفتاح التكوين الخاص بك هو \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "تم حفظ الملف الشخصي — مفتاح التكوين الخاص بك هو \"{key}\"",
  "Profile updated": "تم تحديث الملف الشخصي",
  "Profiles": "الملفات الشخصية",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "الملفات الشخصية لا تنتقل. الملف المحفوظ هنا يبقى هنا، وكل رابط عمل فني يغذيه يستمر في العمل.",

@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "Profilhändelser, som att länka eller ta bort Trakt, loggas med profil-ID. Förfrågningar per adress räknas i minnet för att upprätthålla begränsningar.",
  "Profile exported": "Profil exporterad",
  "Profile password": "Profillösenord",
- "Profile saved — your config key is \"{key}\"": "Profil sparad — din konfigurationsnyckel är \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "Profil sparad — din konfigurationsnyckel är \"{key}\"",
  "Profile updated": "Profil uppdaterad",
  "Profiles": "Profiler",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "Profiler följer inte med. En sparad här stannar här, och varje konst-URL den matar fortsätter fungera.",

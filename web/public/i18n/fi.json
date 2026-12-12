@@ -1155,7 +1155,7 @@
  "Profile events, such as linking or unlinking Trakt, are logged with the profile ID. Requests per address are counted in memory to enforce rate limits.": "Profiilitapahtumat, kuten Traktin linkitys tai unlinkitys, kirjataan profiili-ID:llä. Pyynnöt per osoite lasketaan muistissa rajoitusten valvomiseksi.",
  "Profile exported": "Profiili viety",
  "Profile password": "Profiilin salasana",
- "Profile saved — your config key is \"{key}\"": "Profiili tallennettu — konfiguraatioavaimesi on \"{key}\"",
+ "Profile saved. Your config key is \"{key}\"": "Profiili tallennettu — konfiguraatioavaimesi on \"{key}\"",
  "Profile updated": "Profiili päivitetty",
  "Profiles": "Profiilit",
  "Profiles do not carry across. One saved here stays here, and every artwork URL it feeds keeps working.": "Profiilit eivät siirry. Yksi täällä tallennettu pysyy täällä, ja jokainen sen käyttämä taideteoksen URL toimii edelleen.",

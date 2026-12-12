@@ -5032,7 +5032,7 @@
       "scope": "config",
       "exposedInV3": true,
       "values": "saves all 4 surfaces + preview title",
-      "help": "persistent flash 'Profile saved — your config key is \"{key}\"'. Errors: \"Pick a username — it is what you sign in with\", \"Username must be 3-32 lowercase letters (a-z only)\", \"Choose a password — it protects your profile from edits\""
+      "help": "persistent flash 'Profile saved. Your config key is \"{key}\"'. Errors: \"Pick a username — it is what you sign in with\", \"Username must be 3-32 lowercase letters (a-z only)\", \"Choose a password — it protects your profile from edits\""
     },
     {
       "id": "input:legacyV2",
