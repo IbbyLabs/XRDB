@@ -14,6 +14,7 @@ import {
   type ConfigState, type SurfaceConfigs,
 } from './configurator-types';
 import type { LoadedProfile } from './profile-panel';
+import { configWithTemplate } from './template-config';
 
 // A media id that already names a season and episode.
 export const EPISODE_ID_RE = /:\d+:\d+$/;
@@ -346,11 +347,10 @@ export function useConfiguratorState() {
   const resetSurface = () => mutateSurface(() => ({ ...DEFAULT_CONFIG }));
   const resetSurfaceTo = (base: ConfigState) => mutateSurface(() => ({ ...base }));
 
-  const applyTemplate = (tpl: Template) => {
-    const parsed = tpl.config as Partial<ConfigState>;
+  const applyTemplate = (tpl: Template, all: Template[] = []) => {
     lastEditRef.current = null;
     pushHistory(configs);
-    setConfigs(cs => ({ ...cs, [mediaType]: { ...cs[mediaType], ...parsed } }));
+    setConfigs(cs => ({ ...cs, [mediaType]: configWithTemplate(cs[mediaType], tpl, all) }));
     setAppliedTemplate(tpl.id);
     flash('info', t('Template "{name}" applied to {type}', { name: tpl.name, type: mediaTypeLabel.toLowerCase() }));
   };

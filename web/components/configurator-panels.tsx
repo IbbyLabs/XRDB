@@ -23,7 +23,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 export function TemplateStrip({
   appliedId, onApply,
-}: { appliedId: string | null; onApply: (tpl: Template) => void }) {
+}: { appliedId: string | null; onApply: (tpl: Template, all: Template[]) => void }) {
   const t = useT();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading]     = useState(true);
@@ -52,7 +52,7 @@ export function TemplateStrip({
                 <button
                   key={tpl.id}
                   className={`tpl-card${applied ? ' tpl-card--applied' : ''}`}
-                  onClick={() => onApply(tpl)}
+                  onClick={() => onApply(tpl, templates)}
                   aria-pressed={applied}
                   aria-label={t('Apply template: {name}', { name: tpl.name })}
                 >

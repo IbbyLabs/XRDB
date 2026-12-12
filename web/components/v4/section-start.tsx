@@ -61,7 +61,7 @@ function Templates({ s }: { s: ConfiguratorState }) {
           </div>
         ))
         : templates.map(tpl => (
-          <button key={tpl.id} type="button" aria-pressed={s.appliedTemplate === tpl.id} onClick={() => s.applyTemplate(tpl)}>
+          <button key={tpl.id} type="button" aria-pressed={s.appliedTemplate === tpl.id} onClick={() => s.applyTemplate(tpl, templates)}>
             <small>{CATEGORY_LABELS[tpl.category] ? t(CATEGORY_LABELS[tpl.category]) : tpl.category}</small>
             <b>{tpl.name}</b>
             <span>{tpl.description}</span>
