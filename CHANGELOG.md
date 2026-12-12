@@ -2,6 +2,18 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.157.0](https://github.com/IbbyLabs/XRDB/compare/v3.156.0...v3.157.0) (2026-12-12)
+
+
+### Added
+
+* **warm:** quiet hours for cache warming and the IMDb refresh (FR-248) ([415d0cc](https://github.com/IbbyLabs/XRDB/commit/415d0ccc0bf8d5761192b49cd1b71f1db11345fe))
+
+
+### Documentation
+
+* **variables:** quiet hours hold the startup warm only ([167344f](https://github.com/IbbyLabs/XRDB/commit/167344f1528d30968158f673b0bffd0ee506cf26))
+
 ## [3.156.0](https://github.com/IbbyLabs/XRDB/compare/v3.155.1...v3.156.0) (2026-12-10)
 
 
