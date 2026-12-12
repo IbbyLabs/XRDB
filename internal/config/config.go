@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"xrdb_rewrite/internal/quiethours"
 )
 
 // DefaultLogLevel is the verbosity used when neither XRDB_LOG_LEVEL nor a
@@ -43,11 +45,16 @@ type CacheWarm struct {
 	// Profile is the profile id or alias the warm renders with; empty takes the
 	// instance default profile.
 	Profile string
+	// Concurrency is how many warm renders run at once.
+	Concurrency int
 }
 
 // cacheWarmFromEnv reads the warm schedule. Everything is off unless
 // XRDB_CACHE_WARM_ENABLED says otherwise, so an instance nobody configured
 // spends nothing on it.
+// defaultWarmConcurrency is how many warm renders run at once when unset.
+const defaultWarmConcurrency = 4
+
 func cacheWarmFromEnv() CacheWarm {
 	w := CacheWarm{
 		Enabled:      envTruthy("XRDB_CACHE_WARM_ENABLED"),
@@ -57,6 +64,12 @@ func cacheWarmFromEnv() CacheWarm {
 		MaxItems:     200,
 		Interval:     24 * time.Hour,
 		Profile:      strings.TrimSpace(os.Getenv("XRDB_CACHE_WARM_PROFILE")),
+		Concurrency:  defaultWarmConcurrency,
+	}
+	if raw := os.Getenv("XRDB_CACHE_WARM_CONCURRENCY"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 1 {
+			w.Concurrency = n
+		}
 	}
 	if raw := os.Getenv("XRDB_CACHE_WARM_MAX_ITEMS"); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
@@ -137,6 +150,11 @@ func (w CacheWarm) Surfaces() map[string]string {
 type Config struct {
 	// CacheWarm pre-renders an addon's catalogues on a schedule.
 	CacheWarm CacheWarm
+	// QuietHours is the local-time window heavy background jobs start in.
+	QuietHours quiethours.Window
+	// QuietHoursRaw and QuietHoursErr hold a rejected XRDB_QUIET_HOURS for the startup warning.
+	QuietHoursRaw string
+	QuietHoursErr error
 	// StatusPanel keeps a public panel naming the sources a render cannot reach.
 	StatusPanel StatusPanel
 	Address     string
@@ -181,6 +199,9 @@ type Config struct {
 	// RenderTimingSample reports one render in n phase breakdowns at info, so a
 	// live instance can be asked where its time goes without debug's volume.
 	RenderTimingSample int
+	// RatingsBackfillQueue bounds the titles waiting for a background fetch
+	// after a pacing queue held them out of a render. 0 turns it off.
+	RatingsBackfillQueue int
 	// StreamBudget is how long a render waits for that call before drawing the
 	// picked badges unverified. Sized to an addon answering from its own cache;
 	// the call carries on without the render and warms the next one.
@@ -443,6 +464,23 @@ func streamAddonURL() string {
 	return raw
 }
 
+// defaultRatingsBackfillQueue is the backfill queue bound when unset.
+const defaultRatingsBackfillQueue = 256
+
+// ratingsBackfillQueueFromEnv reads XRDB_RATINGS_BACKFILL_QUEUE. 0 turns the
+// backfill off; a negative or unreadable value keeps the default.
+func ratingsBackfillQueueFromEnv() int {
+	raw := strings.TrimSpace(os.Getenv("XRDB_RATINGS_BACKFILL_QUEUE"))
+	if raw == "" {
+		return defaultRatingsBackfillQueue
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return defaultRatingsBackfillQueue
+	}
+	return n
+}
+
 func Load() Config {
 	trendingDepth := 100
 	if raw := os.Getenv("XRDB_TRENDING_DEPTH"); raw != "" {
@@ -545,6 +583,8 @@ func Load() Config {
 			renderTimingSample = n
 		}
 	}
+
+	ratingsBackfillQueue := ratingsBackfillQueueFromEnv()
 
 	streamBudget := 300 * time.Millisecond
 	if raw := os.Getenv("XRDB_STREAM_BUDGET_MS"); raw != "" {
@@ -714,7 +754,12 @@ func Load() Config {
 			drain = time.Duration(sec * float64(time.Second))
 		}
 	}
+	quietRaw := os.Getenv("XRDB_QUIET_HOURS")
+	quietHours, quietErr := quiethours.Parse(quietRaw)
 	return Config{
+		QuietHours:            quietHours,
+		QuietHoursRaw:         quietRaw,
+		QuietHoursErr:         quietErr,
 		Drain:                 drain,
 		CacheWarm:             cacheWarmFromEnv(),
 		StatusPanel:           statusPanelFromEnv(filepath.Dir(dbPath)),
@@ -727,6 +772,7 @@ func Load() Config {
 		StreamTimeout:         streamTimeout,
 		StreamBudget:          streamBudget,
 		RenderTimingSample:    renderTimingSample,
+		RatingsBackfillQueue:  ratingsBackfillQueue,
 		StreamCacheTTL:        streamCacheTTL,
 		CacheTTL:              cacheTTL,
 		DegradedCacheTTL:      degradedCacheTTL,

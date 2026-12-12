@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"image/draw"
 	"math/rand"
+	"runtime"
 	"testing"
 
 	xdraw "golang.org/x/image/draw"
@@ -95,6 +96,48 @@ func TestResizeCropTranslucentSourceUsesReference(t *testing.T) {
 	want := catmullReference(src, 40, 30, crop)
 	if d := maxChannelDiff(t, got, want); d != 0 {
 		t.Fatalf("translucent source drifted from the reference by %d", d)
+	}
+}
+
+// A translucent source far narrower than its box is scaled over the crop only.
+func TestResizeCropTranslucentExtremeAspectMatchesReference(t *testing.T) {
+	src := noiseImage(2, 40, 13, true)
+	w, h := 390, 7800
+	crop := image.Rect(0, 3315, 390, 4485)
+	if CoverFitsBudget(w, h, crop) {
+		t.Fatal("the case does not exceed the cover budget")
+	}
+	got := ResizeCrop(src, w, h, crop)
+	want := catmullReference(src, w, h, crop)
+	if d := maxChannelDiff(t, got, want); d > 2 {
+		t.Fatalf("max channel diff %d exceeds 2", d)
+	}
+}
+
+func TestResizeCropTranslucentExtremeAspectAllocatesOnlyTheCrop(t *testing.T) {
+	const srcH = 5000
+	src := image.NewNRGBA(image.Rect(0, 0, 1, srcH))
+	for y := 0; y < srcH; y++ {
+		src.SetNRGBA(0, y, color.NRGBA{200, 10, 10, 128})
+	}
+	// resizeFit's cover of a 1×5000 source in a 780×1170 poster.
+	w, h := 780, 3_900_000
+	off := (h - 1170) / 2
+	crop := image.Rect(0, off, 780, off+1170)
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	got := ResizeCrop(src, w, h, crop)
+	runtime.ReadMemStats(&after)
+	outBytes := uint64(780 * 1170 * 4)
+	if alloc := after.TotalAlloc - before.TotalAlloc; alloc > 4*outBytes {
+		t.Fatalf("allocated %d MB for a %d MB result", alloc>>20, outBytes>>20)
+	}
+	if got.Rect != image.Rect(0, 0, 780, 1170) {
+		t.Fatalf("result bounds %v", got.Rect)
+	}
+	if c := got.NRGBAAt(390, 585); c.R < 195 || c.R > 205 || c.A < 125 || c.A > 131 {
+		t.Fatalf("centre pixel %v, want about {200 10 10 128}", c)
 	}
 }
 

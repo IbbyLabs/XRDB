@@ -2,6 +2,49 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.156.0](https://github.com/IbbyLabs/XRDB/compare/v3.155.1...v3.156.0) (2026-12-10)
+
+
+### Added
+
+* **ratings:** owner-key parking and background fetch for held titles ([52d7cc7](https://github.com/IbbyLabs/XRDB/commit/52d7cc730779072ebd3025915a3ec5307b8c451c))
+* **server:** count no-UA callers per CF-Worker zone and log it ([86daf39](https://github.com/IbbyLabs/XRDB/commit/86daf391f036fbc400f14e6de47f2cce18c55532))
+* **warm:** set how many renders cache warming runs at once (FR-248) ([981cefe](https://github.com/IbbyLabs/XRDB/commit/981cefe3d19fb26a8f5266adecc4d71eddd3cf19))
+
+
+### Fixed
+
+* **logging:** log no-rating empty badges and skipped suppliers at debug ([6411246](https://github.com/IbbyLabs/XRDB/commit/6411246759ced9298ea95dc2984e72f8d8d9a743))
+
+## [3.155.1](https://github.com/IbbyLabs/XRDB/compare/v3.155.0...v3.155.1) (2026-12-04)
+
+
+### Fixed
+
+* **profiles:** rate-limit setting a password on a passwordless profile ([294c863](https://github.com/IbbyLabs/XRDB/commit/294c86358e38cdce938b2069f79d2f765794db92))
+* **render:** keep cover resizes of extreme-aspect art to the crop ([be7f24f](https://github.com/IbbyLabs/XRDB/commit/be7f24f311e102c8d9ad9397db50977405bc7ac4))
+* **server:** bound the unnamed sweep detector's per-caller state ([1ad4a8e](https://github.com/IbbyLabs/XRDB/commit/1ad4a8e5f47eece7dce42a0bb4a2380bd1293fe2))
+
+## [3.155.0](https://github.com/IbbyLabs/XRDB/compare/v3.154.3...v3.155.0) (2026-12-03)
+
+
+### Added
+
+* **logos:** prefer the requested country, add logoCountryOnly (FR-249) ([f3a2bd3](https://github.com/IbbyLabs/XRDB/commit/f3a2bd3f1c84e3246e775bd52923bd8341a1a26d))
+
+## [3.154.3](https://github.com/IbbyLabs/XRDB/compare/v3.154.2...v3.154.3) (2026-12-03)
+
+
+### Fixed
+
+* **ratings:** classify not-found and missing keys on empty badges ([54ed32f](https://github.com/IbbyLabs/XRDB/commit/54ed32f388f9e54d8c458745cc12da2c58bb6cbf))
+* **ratings:** serve expired cached ratings during a source hold-out ([8367552](https://github.com/IbbyLabs/XRDB/commit/8367552dc3f1cd9845a6065907d0b7b7a4af7933))
+
+
+### Documentation
+
+* note that held-out badges show an expired score for 30 days ([9627589](https://github.com/IbbyLabs/XRDB/commit/9627589b0db1eacb2b4e069a2def6955b3f5e564))
+
 ## [3.154.2](https://github.com/IbbyLabs/XRDB/compare/v3.154.1...v3.154.2) (2026-12-02)
 
 

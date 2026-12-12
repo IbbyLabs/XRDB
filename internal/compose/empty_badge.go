@@ -14,6 +14,7 @@ import (
 // Why a source left its badge empty on a render, logged as empty_reason.
 const (
 	emptyNoRating       = "no_rating"
+	emptyNotConfigured  = "not_configured"
 	emptyHeldOutExpired = "held_out_expired"
 	emptyHeldOutNever   = "held_out_never"
 	emptyError          = "error"
@@ -33,6 +34,12 @@ func (p *Pipeline) emptyBadgeReason(ctx context.Context, prov provider.Provider,
 	}
 	if isRatingsTimeout(err) {
 		return emptyTimeout
+	}
+	if errors.Is(err, provider.ErrNotConfigured) {
+		return emptyNotConfigured
+	}
+	if provider.IsNotFound(err) {
+		return emptyNoRating
 	}
 	gate := provider.HoldOutGate(err)
 	if gate == "" || gate == provider.GateUpstreamRefusal {
@@ -73,7 +80,12 @@ func (c *ratingsCache) heldOutReason(key string) string {
 
 // logEmptyBadge writes the one line naming why a source's badge is empty.
 func (p *Pipeline) logEmptyBadge(ctx context.Context, source, mediaID, reason string, err error) {
-	if reason == "" || !p.log().Enabled(ctx, slog.LevelInfo) {
+	// A title with no rating at a source is routine, so it logs at debug.
+	level := slog.LevelInfo
+	if reason == emptyNoRating {
+		level = slog.LevelDebug
+	}
+	if reason == "" || !p.log().Enabled(ctx, level) {
 		return
 	}
 	attrs := []any{"id", logging.RequestID(ctx), "source", source, "media_id", mediaID,
@@ -81,5 +93,8 @@ func (p *Pipeline) logEmptyBadge(ctx context.Context, source, mediaID, reason st
 	if gate := provider.HoldOutGate(err); gate != "" {
 		attrs = append(attrs, "gate", gate)
 	}
-	p.log().InfoContext(ctx, "A rating badge is left empty", attrs...)
+	if reason == emptyError {
+		attrs = append(attrs, "error", provider.ErrorSummary(err))
+	}
+	p.log().Log(ctx, level, "A rating badge is left empty", attrs...)
 }

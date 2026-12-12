@@ -318,7 +318,13 @@ func main() {
 		"imdb_dataset", cfg.IMDbDatasetDir != "",
 		"imdb_top_rated", cfg.IMDbTopRated,
 		"aiom_allow_private", cfg.AIOMAllowPrivate,
+		"quiet_hours", cfg.QuietHours.String(),
+		"time_zone", time.Now().Format("MST -07:00"),
 	)
+	if cfg.QuietHoursErr != nil {
+		logger.Warn("XRDB_QUIET_HOURS is not a valid HH:MM-HH:MM window, so background jobs keep their usual timing",
+			"value", cfg.QuietHoursRaw, "error", cfg.QuietHoursErr)
+	}
 
 	// Admin routes refuse when no key is set, so an operator who never set one
 	// meets a 401 rather than an open door. Said at startup so the reason is in
@@ -334,6 +340,8 @@ func main() {
 	// writer is enabled and an interval is set.
 	scheduleCtx, stopSchedule := context.WithCancel(context.Background())
 	defer stopSchedule()
+	// Started before anything renders, so no render reads it half set up.
+	pipeline.StartRatingsBackfill(scheduleCtx, cfg.RatingsBackfillQueue, logger)
 	server.StartFolderWriterSchedule(scheduleCtx, cfg, pipeline, store, logger)
 	server.StartCacheWarmSchedule(scheduleCtx, cfg, store, handler, pipeline, renderCache, logger)
 	server.StartStatusPanel(scheduleCtx, cfg, pipeline, logger)
@@ -345,6 +353,7 @@ func main() {
 	server.StartRatingsCacheReports(scheduleCtx, pipeline, logger)
 	// The dataset's own age check only ever runs on the first Fetch, so without
 	// this a long-running container serves what it downloaded at startup.
+	imdbRefresher.SetQuietHours(cfg.QuietHours)
 	imdbRefresher.StartRefresh(scheduleCtx, cfg.IMDbRefresh, logger)
 
 	srv := &http.Server{
@@ -391,6 +400,7 @@ func main() {
 	if err := srv.Shutdown(ctx); err != nil {
 		logger.Error("Graceful shutdown failed", "error", err)
 	}
+	pipeline.StopRatingsBackfill()
 }
 
 // logProviderReadiness reports which providers hold credentials. Keyless

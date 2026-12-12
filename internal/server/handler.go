@@ -862,7 +862,7 @@ func accessLogMiddleware(logger *slog.Logger, trust proxyTrust, next http.Handle
 		if isWarmRequest(ctx) {
 			class = provider.CallerBulk
 		}
-		if class == provider.CallerUnknown && isTitleRender(r.URL.Path) && unnamed.sweeping(clientIP(r, trust), r.URL.Path) {
+		if class == provider.CallerUnknown && isTitleRender(r.URL.Path) && unnamed.sweeping(clientIP(r, trust), r.Header.Get("CF-Worker"), r.URL.Path) {
 			class = provider.CallerBulk
 		}
 		ctx = provider.WithCallerClass(ctx, class)

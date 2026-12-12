@@ -101,7 +101,7 @@ func (m *MediUX) Fetch(ctx context.Context, mediaType, id string) (*MediaMeta, e
 func (m *MediUX) FetchArtwork(ctx context.Context, mediaType, id string, opts ArtworkOptions) (*MediaMeta, error) {
 	token := m.key(ctx)
 	if token == "" {
-		return nil, fmt.Errorf("mediux: no api token configured")
+		return nil, fmt.Errorf("mediux: no api token configured: %w", ErrNotConfigured)
 	}
 	tmdbID := strings.TrimSpace(id)
 	if tmdbID == "" || !isNumericID(tmdbID) {

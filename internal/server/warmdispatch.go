@@ -67,10 +67,10 @@ func renderRoute(u *url.URL, surface string) (string, bool) {
 	return p, true
 }
 
-// warmByURL renders each path through h, four at a time, and returns how many
-// answered with artwork.
-func warmByURL(ctx context.Context, h http.Handler, apiKey string, paths []string) (served, failed int) {
-	const concurrency = 4
+// warmByURL renders each path through h, concurrency at a time, and returns how
+// many answered with artwork.
+func warmByURL(ctx context.Context, h http.Handler, apiKey string, paths []string, concurrency int) (served, failed int) {
+	concurrency = max(concurrency, 1)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, concurrency)

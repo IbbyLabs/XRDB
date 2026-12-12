@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"xrdb_rewrite/internal/quiethours"
 )
 
 var imdbRatingsURL = sourceBaseURL("IMDB_RATINGS", "https://datasets.imdbws.com/title.ratings.tsv.gz")
@@ -41,6 +43,9 @@ type IMDbDataset struct {
 	// topRated is opt-in: building it streams a second, much larger dataset,
 	// which is not a cost to impose on an operator who does not want the badge.
 	topRatedEnabled bool
+
+	// quiet holds scheduled refreshes to quiet hours; set before StartRefresh.
+	quiet quiethours.Gate
 
 	// heavy lets one dataset parse or build run at a time; never taken while holding mu.
 	heavy sync.Mutex
@@ -330,30 +335,35 @@ func (d *IMDbDataset) StartRefresh(ctx context.Context, every time.Duration, log
 		close(stopped)
 		return stopped
 	}
-	logger.Info("Scheduled the IMDb dataset refresh", "every", every.String())
+	logger.Info("Scheduled the IMDb dataset refresh", "every", every.String(),
+		"quiet_hours", d.quiet.Window.String())
+	gate := d.quiet
+	if gate.Logger == nil {
+		gate.Logger = logger
+	}
 	go func() {
 		defer close(stopped)
-		ticker := time.NewTicker(every)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
+		gate.Every(ctx, every, false, "the IMDb dataset refresh", func() {
+			before := d.Titles()
+			if err := d.refresh(ctx); err != nil {
+				// The old index is still serving, so this is degraded rather
+				// than lost. Logged because nothing else would show it.
+				logger.WarnContext(ctx, "Could not refresh the IMDb dataset; the previous copy is still serving",
+					"titles", before, "error", err)
 				return
-			case <-ticker.C:
-				before := d.Titles()
-				if err := d.refresh(ctx); err != nil {
-					// The old index is still serving, so this is degraded rather
-					// than lost. Logged because nothing else would show it.
-					logger.WarnContext(ctx, "Could not refresh the IMDb dataset; the previous copy is still serving",
-						"titles", before, "error", err)
-					continue
-				}
-				logger.InfoContext(ctx, "Refreshed the IMDb dataset",
-					"titles_before", before, "titles_after", d.Titles())
 			}
-		}
+			logger.InfoContext(ctx, "Refreshed the IMDb dataset",
+				"titles_before", before, "titles_after", d.Titles())
+		})
 	}()
 	return stopped
+}
+
+// SetQuietHours holds scheduled refreshes to w. Call it before StartRefresh.
+func (d *IMDbDataset) SetQuietHours(w quiethours.Window) {
+	if d != nil {
+		d.quiet.Window = w
+	}
 }
 
 func (d *IMDbDataset) download(ctx context.Context, dest string) error {

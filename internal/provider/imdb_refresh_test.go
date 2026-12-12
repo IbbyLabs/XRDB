@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"xrdb_rewrite/internal/quiethours"
 )
 
 // gzTSV builds a ratings dataset body with one title at the given rating.
@@ -150,6 +152,76 @@ func TestTheTimerRebuildsWithoutBeingCalled(t *testing.T) {
 	}
 	t.Errorf("the index never rebuilt on its own after %v and %d polls; the timer does not reach refresh",
 		time.Since(start).Round(time.Millisecond), polls)
+}
+
+func TestARefreshDueOutsideQuietHoursWaitsForTheirStart(t *testing.T) {
+	var mu sync.Mutex
+	rating := "9.3"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		body := gzTSV(t, rating)
+		mu.Unlock()
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+
+	d := NewIMDbDataset(t.TempDir())
+	d.httpClient = srv.Client()
+	d.ratingsURL = srv.URL
+	if got := ratingOf(t, d); got != 9.3 {
+		t.Fatalf("first load gave %v, want 9.3", got)
+	}
+
+	window, err := quiethours.Parse("02:00-05:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.SetQuietHours(window)
+	noon := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+	release := make(chan time.Time, 1)
+	held := make(chan time.Duration, 1)
+	d.quiet.Now = func() time.Time { return noon }
+	d.quiet.After = func(wait time.Duration) <-chan time.Time {
+		select {
+		case held <- wait:
+		default:
+		}
+		return release
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := d.StartRefresh(ctx, 5*time.Millisecond, quietDatasetLogger())
+	t.Cleanup(func() {
+		cancel()
+		<-stopped
+	})
+
+	mu.Lock()
+	rating = "8.1"
+	mu.Unlock()
+
+	select {
+	case wait := <-held:
+		if wait != 14*time.Hour {
+			t.Errorf("held for %s, want 14h until 02:00", wait)
+		}
+	case <-time.After(waitBudget):
+		t.Fatal("the refresh was never held")
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := ratingOf(t, d); got != 9.3 {
+		t.Fatalf("the index rebuilt to %v outside quiet hours", got)
+	}
+
+	release <- noon
+	start := time.Now()
+	for time.Since(start) < waitBudget {
+		if ratingOf(t, d) == 8.1 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Error("the held refresh never ran once quiet hours began")
 }
 
 // An interval of zero turns the rebuild off rather than spinning, and must not

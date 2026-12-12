@@ -10,6 +10,7 @@ import (
 	"xrdb_rewrite/internal/compose"
 	"xrdb_rewrite/internal/config"
 	"xrdb_rewrite/internal/profile"
+	"xrdb_rewrite/internal/quiethours"
 	"xrdb_rewrite/internal/warm"
 )
 
@@ -52,7 +53,7 @@ func warmCatalogues(
 			continue
 		}
 		if len(paths) > 0 {
-			served, failed := warmByURL(ctx, run.dispatch, run.apiKey, paths)
+			served, failed := warmByURL(ctx, run.dispatch, run.apiKey, paths, cw.Concurrency)
 			logger.InfoContext(ctx, "Warmed a catalogue's artwork URLs",
 				"surface", surface, "served", served, "failed", failed)
 		}
@@ -65,14 +66,15 @@ func warmCatalogues(
 				"surface", surface, "profile", cw.Profile, "error", err)
 			continue
 		}
-		warmPosters(pipeline, renderCache, ids, surface, target, ttls)
+		warmPosters(pipeline, renderCache, ids, surface, target, ttls, cw.Concurrency)
 	}
 	return submitted
 }
 
 // StartCacheWarmSchedule pre-renders the catalogues an addon lists, at startup
 // and then on an interval, so a browsed catalogue is served from cache instead
-// of rendered on first sight. Disabled unless configured.
+// of rendered on first sight. Disabled unless configured. With quiet hours set,
+// each run starts only inside them.
 func StartCacheWarmSchedule(
 	ctx context.Context,
 	cfg config.Config,
@@ -113,21 +115,14 @@ func StartCacheWarmSchedule(
 		return resolveWarmTarget(store, cfg.DefaultProfile, cw.Profile, surface)
 	}}
 
+	gate := quiethours.Gate{Window: cfg.QuietHours, Logger: logger}
 	go func() {
 		logger.InfoContext(ctx, "Cache warming is on",
 			"surfaces", len(cw.Surfaces()), "max_items", cw.MaxItems,
-			"interval_hours", cw.Interval.Hours(), "profile", cw.Profile)
-		warmCatalogues(ctx, cw, client, pipeline, renderCache, ttls, logger, run)
-
-		ticker := time.NewTicker(cw.Interval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				warmCatalogues(ctx, cw, client, pipeline, renderCache, ttls, logger, run)
-			}
-		}
+			"interval_hours", cw.Interval.Hours(), "profile", cw.Profile, "concurrency", cw.Concurrency,
+			"quiet_hours", cfg.QuietHours.String())
+		gate.Every(ctx, cw.Interval, true, "cache warming", func() {
+			warmCatalogues(ctx, cw, client, pipeline, renderCache, ttls, logger, run)
+		})
 	}()
 }

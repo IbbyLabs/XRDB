@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,8 +67,11 @@ func TestHeldOutEmptyBadgesAreClassified(t *testing.T) {
 		{"absence streak only", func(c *ratingsCache) {
 			c.streaks[key] = absentStreak{N: 1, At: time.Now().Add(-48 * time.Hour)}
 		}, emptyNoRating, false, false},
-		{"expired rating", func(c *ratingsCache) {
+		{"expired rating served stale", func(c *ratingsCache) {
 			c.entries[key] = ratingsEntry{Meta: rated, ExpiresAt: time.Now().Add(-time.Hour), TTL: time.Hour}
+		}, "", false, false},
+		{"rating expired past the stale window", func(c *ratingsCache) {
+			c.entries[key] = ratingsEntry{Meta: rated, ExpiresAt: time.Now().Add(-ratingsStaleServeMax - time.Hour), TTL: time.Hour}
 		}, emptyHeldOutExpired, true, true},
 		{"nothing remembered", func(*ratingsCache) {}, emptyHeldOutNever, true, true},
 	}
@@ -84,14 +89,24 @@ func TestHeldOutEmptyBadgesAreClassified(t *testing.T) {
 
 			lines := logLinesFrom(t, &buf)
 			empty := emptyLines(lines)
-			if len(empty) != 1 {
+			switch {
+			case tc.reason == "":
+				if len(empty) != 0 {
+					t.Errorf("empty-badge lines = %v, want none", empty)
+				}
+			case len(empty) != 1:
 				t.Fatalf("%d empty-badge lines, want 1", len(empty))
-			}
-			if got := empty[0]["empty_reason"]; got != tc.reason {
-				t.Errorf("empty_reason = %v, want %s", got, tc.reason)
-			}
-			if empty[0]["source"] != "imdb" || empty[0]["media_id"] != "tt1" || empty[0]["level"] != "INFO" {
-				t.Errorf("empty-badge line = %v", empty[0])
+			default:
+				if got := empty[0]["empty_reason"]; got != tc.reason {
+					t.Errorf("empty_reason = %v, want %s", got, tc.reason)
+				}
+				wantLevel := "INFO"
+				if tc.reason == emptyNoRating {
+					wantLevel = "DEBUG"
+				}
+				if empty[0]["source"] != "imdb" || empty[0]["media_id"] != "tt1" || empty[0]["level"] != wantLevel {
+					t.Errorf("empty-badge line = %v", empty[0])
+				}
 			}
 			if got := hasMsg(lines, holdOutMsg) != nil; got != tc.heldLine {
 				t.Errorf("held-out line present = %v, want %v", got, tc.heldLine)
@@ -144,10 +159,98 @@ func TestFailedFetchReasons(t *testing.T) {
 		{fmt.Errorf("imdb: %w", context.DeadlineExceeded), emptyTimeout},
 		{errRatingsStageDeadline, emptyTimeout},
 		{fmt.Errorf("imdb: %w", provider.ErrPacerBacklog), emptyHeldOutNever},
+		{provider.HTTPFault("imdb", 404), emptyNoRating},
+		{provider.HTTPFault("imdb", 500), emptyError},
+		{fmt.Errorf("imdb: no api key configured: %w", provider.ErrNotConfigured), emptyNotConfigured},
+		{fmt.Errorf("tmdb: %w", provider.ErrEpisodeNotFound), emptyNoRating},
 	}
 	for _, tc := range cases {
 		if got := p.emptyBadgeReason(context.Background(), prov, req, nil, tc.err); got != tc.want {
 			t.Errorf("%v: reason = %q, want %q", tc.err, got, tc.want)
 		}
+	}
+}
+
+func TestMediUXErrorReasons(t *testing.T) {
+	p := &Pipeline{ratings: newRatingsCache(time.Hour, nil)}
+	req := Request{ContentType: "movie", MediaID: "tt1"}
+	cases := []struct {
+		name  string
+		token string
+		id    string
+		want  string
+	}{
+		{"no token", "", "603", emptyNotConfigured},
+		{"not a TMDB id", "token", "tt1", emptyNoRating},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			prov := provider.NewMediUX(tc.token)
+			_, err := prov.Fetch(context.Background(), "movie", tc.id)
+			if err == nil {
+				t.Fatal("setup: MediUX answered")
+			}
+			if got := p.emptyBadgeReason(context.Background(), prov, req, nil, err); got != tc.want {
+				t.Errorf("%v: reason = %q, want %q", err, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestEmptyBadgeLineCarriesARedactedErrorOnlyForFaults(t *testing.T) {
+	cases := []struct {
+		name      string
+		reason    string
+		err       error
+		wantError bool
+	}{
+		{"fault", emptyError, errors.New(`imdb: Get "https://api.example.com/v1?apikey=s3cret": dial tcp: refused`), true},
+		{"not found", emptyNoRating, provider.HTTPFault("imdb", 404), false},
+		{"not configured", emptyNotConfigured, fmt.Errorf("imdb: %w", provider.ErrNotConfigured), false},
+		{"timeout", emptyTimeout, context.DeadlineExceeded, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			p := &Pipeline{logger: slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+
+			p.logEmptyBadge(context.Background(), "imdb", "tt1", tc.reason, tc.err)
+
+			empty := emptyLines(logLinesFrom(t, &buf))
+			if len(empty) != 1 {
+				t.Fatalf("%d empty-badge lines, want 1", len(empty))
+			}
+			got, ok := empty[0]["error"].(string)
+			if ok != tc.wantError {
+				t.Fatalf("error attribute present = %v, want %v", ok, tc.wantError)
+			}
+			if ok && (strings.Contains(got, "s3cret") || strings.Contains(got, "apikey") || got == "") {
+				t.Errorf("error attribute = %q, want a redacted summary", got)
+			}
+		})
+	}
+}
+
+func TestEmptyBadgeForNoRatingIsDebugAndFaultsStayAtInfo(t *testing.T) {
+	cases := []struct {
+		reason string
+		err    error
+		want   int
+	}{
+		{emptyNoRating, provider.HTTPFault("imdb", 404), 0},
+		{emptyError, errors.New("imdb: dial tcp: refused"), 1},
+		{emptyTimeout, context.DeadlineExceeded, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.reason, func(t *testing.T) {
+			var buf bytes.Buffer
+			p := &Pipeline{logger: slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))}
+
+			p.logEmptyBadge(context.Background(), "imdb", "tt1", tc.reason, tc.err)
+
+			if got := len(emptyLines(logLinesFrom(t, &buf))); got != tc.want {
+				t.Fatalf("%d empty-badge lines at info, want %d", got, tc.want)
+			}
+		})
 	}
 }

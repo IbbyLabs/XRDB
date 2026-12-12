@@ -236,21 +236,16 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 			}
 			p.ID = existing.ID
 			p.PasswordHash = existing.PasswordHash
+			newPassword := ""
 			if extra.Password != nil {
 				if *extra.Password == "" && existing.PasswordHash != "" {
 					http.Error(w, "A profile's password can be changed but not removed.", http.StatusBadRequest)
 					return
 				}
 				p.PasswordHash = ""
-				if *extra.Password != "" {
-					hash, err := bcrypt.GenerateFromPassword([]byte(*extra.Password), bcrypt.DefaultCost)
-					if err != nil {
-						http.Error(w, "failed to hash password", http.StatusInternalServerError)
-						return
-					}
-					p.PasswordHash = string(hash)
-				}
+				newPassword = *extra.Password
 			}
+			protected := p.PasswordHash != "" || newPassword != ""
 			if extra.Alias == nil {
 				p.Alias = existing.Alias
 			}
@@ -262,7 +257,7 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 			// keeping someone's API key on one would put it in the open.
 			p.ProviderKeys = existing.ProviderKeys
 			if extra.ProviderKeys != nil {
-				if p.PasswordHash == "" {
+				if !protected {
 					writeJSON(w, http.StatusConflict, map[string]string{
 						"error": "Set a password on this profile before saving your own API keys.",
 						"code":  "password_required",
@@ -300,6 +295,29 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 					})
 					return
 				}
+			}
+			// Cheap checks first, so a request that will be refused costs no bcrypt.
+			if err := store.ValidateUpdate(&p); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if newPassword != "" {
+				// A passwordless profile skipped authorize, so the hash is charged here.
+				if existing.PasswordHash == "" {
+					key := callerKey(r)
+					if ok, _ := passwordLimiter.allow(1, key); !ok {
+						logger.WarnContext(r.Context(), "Refused a profile password change over the rate limit",
+							"id", logging.RequestID(r.Context()), "client_ip", clientIP(r, trust))
+						refuseRateLimited(w, passwordLimiter, key)
+						return
+					}
+				}
+				hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+				if err != nil {
+					http.Error(w, "failed to hash password", http.StatusInternalServerError)
+					return
+				}
+				p.PasswordHash = string(hash)
 			}
 			// Removing the password takes the stored credentials with it.
 			if p.PasswordHash == "" {

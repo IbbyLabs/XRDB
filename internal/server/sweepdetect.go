@@ -1,6 +1,7 @@
 package server
 
 import (
+	"hash/fnv"
 	"log/slog"
 	"os"
 	"strconv"
@@ -12,7 +13,7 @@ import (
 // unnamedSweepDetector spots a caller with no user agent asking for titles at a
 // catalogue sweep's rate. It only logs the crossing unless enforce is set, in
 // which case that caller is paced as a sweep instead of keeping a person's place. Callers are keyed by capAddressKey, so a sweep cannot spread
-// across the addresses of one IPv6 /64.
+// across the addresses of one IPv6 /64, and by the CF-Worker zone when Cloudflare names one, since many Workers share one egress /64.
 type unnamedSweepDetector struct {
 	logger  *slog.Logger
 	titles  int
@@ -24,9 +25,21 @@ type unnamedSweepDetector struct {
 	pruned  time.Time
 }
 
+// unnamedCaller holds at most the detector's title threshold: past it the
+// verdict is already "over", so a new title replaces the oldest one.
 type unnamedCaller struct {
-	seen    map[string]time.Time
+	// seen maps a title's hash to its latest sighting in unix nanoseconds.
+	seen map[uint64]int64
+	// order lists sightings oldest first; an entry is stale once seen holds a
+	// later time for its title.
+	order   []titleSighting
+	last    int64
 	flagged bool
+}
+
+type titleSighting struct {
+	title uint64
+	at    int64
 }
 
 // unnamedSweepMaxCallers bounds the detector's memory under an address flood.
@@ -48,14 +61,37 @@ func newUnnamedSweepDetector(logger *slog.Logger) *unnamedSweepDetector {
 	return d
 }
 
-// sweeping records one request for title from address and reports whether that
-// caller is past the sweep rate and should be paced as one.
-func (d *unnamedSweepDetector) sweeping(address, title string) bool {
+// workerZone is the CF-Worker header reduced to host-name characters, at most 100 of them.
+func workerZone(header string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(header) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '.' || r == '-' {
+			b.WriteRune(r)
+			if b.Len() == 100 {
+				break
+			}
+		}
+	}
+	return b.String()
+}
+
+// sweeping records one request for title from address (and the calling Worker's
+// zone, if any) and reports whether that caller is past the sweep rate and should
+// be paced as one.
+func (d *unnamedSweepDetector) sweeping(address, worker, title string) bool {
 	if d == nil || d.titles <= 0 || address == "" || title == "" {
 		return false
 	}
+	worker = workerZone(worker)
 	key := capAddressKey(address)
+	if worker != "" {
+		key += " worker=" + worker
+	}
 	now := d.now()
+	at := now.UnixNano()
+	h := fnv.New64a()
+	h.Write([]byte(title))
+	titleKey := h.Sum64()
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.pruneLocked(now)
@@ -64,25 +100,66 @@ func (d *unnamedSweepDetector) sweeping(address, title string) bool {
 		if len(d.callers) >= unnamedSweepMaxCallers {
 			return false
 		}
-		c = &unnamedCaller{seen: map[string]time.Time{}}
+		c = &unnamedCaller{seen: map[uint64]int64{}}
 		d.callers[key] = c
 	}
-	c.seen[title] = now
-	for t, at := range c.seen {
-		if now.Sub(at) > d.window {
-			delete(c.seen, t)
-		}
+	c.last = at
+	c.expire(at - d.window.Nanoseconds())
+	prev, known := c.seen[titleKey]
+	if !known && len(c.seen) >= d.titles {
+		c.evictOldest()
+	}
+	c.seen[titleKey] = at
+	if !known || prev != at {
+		c.order = append(c.order, titleSighting{title: titleKey, at: at})
+	}
+	if len(c.order) > 2*d.titles {
+		c.compact()
 	}
 	over := len(c.seen) >= d.titles
 	if over && !c.flagged {
 		d.logger.Warn("A caller with no user agent is asking at a sweep's rate",
-			"address", key, "titles", len(c.seen), "window_ms", d.window.Milliseconds(), "paced_as_sweep", d.enforce)
+			"address", capAddressKey(address), "worker", worker, "titles", len(c.seen), "window_ms", d.window.Milliseconds(), "paced_as_sweep", d.enforce)
 	}
 	if !over && c.flagged {
-		d.logger.Info("A caller with no user agent dropped below the sweep rate", "address", key, "titles", len(c.seen))
+		d.logger.Info("A caller with no user agent dropped below the sweep rate", "address", capAddressKey(address), "worker", worker, "titles", len(c.seen))
 	}
 	c.flagged = over
 	return over && d.enforce
+}
+
+// expire drops titles last seen before cutoff.
+func (c *unnamedCaller) expire(cutoff int64) {
+	for len(c.order) > 0 && c.order[0].at < cutoff {
+		s := c.order[0]
+		c.order = c.order[1:]
+		if c.seen[s.title] == s.at {
+			delete(c.seen, s.title)
+		}
+	}
+}
+
+// evictOldest drops the title whose latest sighting is the oldest.
+func (c *unnamedCaller) evictOldest() {
+	for len(c.order) > 0 {
+		s := c.order[0]
+		c.order = c.order[1:]
+		if c.seen[s.title] == s.at {
+			delete(c.seen, s.title)
+			return
+		}
+	}
+}
+
+// compact drops stale sightings, leaving one entry per held title.
+func (c *unnamedCaller) compact() {
+	live := make([]titleSighting, 0, len(c.seen))
+	for _, s := range c.order {
+		if c.seen[s.title] == s.at {
+			live = append(live, s)
+		}
+	}
+	c.order = live
 }
 
 func (d *unnamedSweepDetector) pruneLocked(now time.Time) {
@@ -90,14 +167,9 @@ func (d *unnamedSweepDetector) pruneLocked(now time.Time) {
 		return
 	}
 	d.pruned = now
+	cutoff := now.UnixNano() - d.window.Nanoseconds()
 	for key, c := range d.callers {
-		latest := time.Time{}
-		for _, at := range c.seen {
-			if at.After(latest) {
-				latest = at
-			}
-		}
-		if now.Sub(latest) > d.window {
+		if c.last < cutoff {
 			delete(d.callers, key)
 		}
 	}

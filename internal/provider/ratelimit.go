@@ -333,6 +333,9 @@ type reservation struct {
 	at     time.Time
 	bulk   bool
 	yields int
+	// background marks a fetch nobody is waiting on. It gives its slot to any
+	// caller who arrives, however often.
+	background bool
 }
 
 // maxSlotYields bounds how often one reservation gives way, so a sweep under
@@ -365,7 +368,7 @@ type pacer struct {
 func (p *pacer) earliestYieldableLocked(now time.Time) *reservation {
 	var best *reservation
 	for _, r := range p.pending {
-		if !r.bulk || r.yields >= maxSlotYields || !r.at.After(now) {
+		if !r.bulk || (r.yields >= maxSlotYields && !r.background) || !r.at.After(now) {
 			continue
 		}
 		if best == nil || r.at.Before(best.at) {
@@ -448,9 +451,18 @@ func bulkMaxWait(class CallerClass, maxWait, interval time.Duration) time.Durati
 // that the person would have had. One reservation enters either way, so the
 // interval and the rate are unchanged and only the order moves.
 func (p *pacer) reserve(class CallerClass, budget time.Duration, bounded bool, maxWait time.Duration) (*reservation, time.Duration, bool, error) {
+	return p.reserveFor(class, false, budget, bounded, maxWait)
+}
+
+// reserveFor is reserve for a caller that may be a background fetch, which is
+// refused while any caller who is not a sweep holds a place in the queue.
+func (p *pacer) reserveFor(class CallerClass, background bool, budget time.Duration, bounded bool, maxWait time.Duration) (*reservation, time.Duration, bool, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
+	if background && p.interactiveWaitingLocked() {
+		return nil, 0, false, &backlogReason{err: ErrPacerBacklog, paced: pacedByInteractiveWaiting}
+	}
 	slot := p.next
 	if slot.Before(now) {
 		slot = now
@@ -460,7 +472,7 @@ func (p *pacer) reserve(class CallerClass, budget time.Duration, bounded bool, m
 	// was rather than having moved a sweep for a caller that never ran.
 	at := slot
 	var victim *reservation
-	if class != CallerBulk {
+	if class != CallerBulk && !background {
 		if v := p.earliestYieldableLocked(now); v != nil && v.at.Before(slot) {
 			at, victim = v.at, v
 		}
@@ -475,7 +487,7 @@ func (p *pacer) reserve(class CallerClass, budget time.Duration, bounded bool, m
 		return nil, 0, false, err
 	}
 
-	res := &reservation{at: at, bulk: class == CallerBulk}
+	res := &reservation{at: at, bulk: class == CallerBulk || background, background: background}
 	yielded := false
 	if victim != nil {
 		victim.at = slot
@@ -507,7 +519,7 @@ func (p *pacer) wait(ctx context.Context) error {
 	}
 	class := CallerClassFrom(ctx)
 	ceiling := bulkMaxWait(class, p.maxWait, p.interval)
-	res, delay, yielded, err := p.reserve(class, budget, bounded, ceiling)
+	res, delay, yielded, err := p.reserveFor(class, IsBackground(ctx), budget, bounded, ceiling)
 	if err != nil {
 		return err
 	}
@@ -635,6 +647,16 @@ func (t *throttledTransport) RoundTrip(req *http.Request) (*http.Response, error
 		retries = 0
 	}
 
+	// A parked owner key is not sent: the source has refused it until its
+	// allowance resets.
+	ownerKey := ""
+	if HasOwnerKey(req.Context(), t.source) {
+		ownerKey = ownerKeySent(req.Context(), t.source, req.URL)
+		if until, parked := ownerParks.parkedUntil(t.source, ownerKey); parked {
+			return nil, ownerKeyParkedError(t.source, ownerKey, until)
+		}
+	}
+
 	var lastStatus int
 	headerRetries := 0
 	for attempt := 0; ; attempt++ {
@@ -756,6 +778,7 @@ func (t *throttledTransport) RoundTrip(req *http.Request) (*http.Response, error
 			drain(resp)
 			t.log().WarnContext(req.Context(), "A ratings source has spent its request quota; holding it back",
 				"source", t.source, "status", lastStatus, "attempts", attempt+1)
+			t.parkOwnerKey(req.Context(), ownerKey, lastStatus, wait)
 			return nil, &RateLimitError{Source: t.source, RetryAfter: wait,
 				Status: lastStatus, QuotaExhausted: true}
 		}
@@ -770,6 +793,7 @@ func (t *throttledTransport) RoundTrip(req *http.Request) (*http.Response, error
 				"source", t.source, "status", lastStatus, "retry_after", wait.String(), "attempts", attempt+1,
 				"in_flight_at_send", openAtSend, "served_by", resp.Header.Get("X-Served-By"),
 				"refusal", refusalText(t.source, body))
+			t.parkOwnerKey(req.Context(), ownerKey, lastStatus, wait)
 			return nil, &RateLimitError{Source: t.source, RetryAfter: wait, Status: lastStatus}
 		}
 
