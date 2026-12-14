@@ -347,9 +347,6 @@ export const OPTION_SECTIONS: Record<string, string> = {
   "artworkSource#kitsu": "artwork",
   "artworkSource#mediux": "artwork",
   "qualityBadgesStyle#square": "streaming",
-  "qualityBadgesStyle#media": "streaming",
-  "qualityBadgesStyle#silver": "streaming",
-  "qualityBadgesStyle#community-badge": "streaming",
   "api:lang": "api",
   "api:tmdbKey": "api",
   "api:cb": "api",
@@ -645,7 +642,4 @@ export const ADDED_OPTIONS: readonly string[] = [
   "artworkSource#kitsu",
   "artworkSource#mediux",
   "qualityBadgesStyle#square",
-  "qualityBadgesStyle#media",
-  "qualityBadgesStyle#silver",
-  "qualityBadgesStyle#community-badge",
 ];

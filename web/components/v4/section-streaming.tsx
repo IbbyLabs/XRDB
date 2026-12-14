@@ -12,13 +12,10 @@ import { Card, Choice, F, Fine, NumInput, OnOff, Range, SelectCtl, SetRow, Well,
 
 const LAYOUTS: readonly Option[] = [{ id: '', label: msg('Side by side') }, { id: 'column', label: msg('Stacked') }];
 
-/** v3's three styles plus the four the renderer accepts that v3 never offered. */
+/** v3's three styles plus Square, which the renderer draws but v3 never offered. */
 export const QUALITY_STYLES_V4: readonly Option[] = [
   ...QUALITY_STYLE_OPTIONS,
   { id: 'square', label: msg('Square'), field: 'qualityBadgesStyle#square' },
-  { id: 'media', label: msg('Media'), field: 'qualityBadgesStyle#media' },
-  { id: 'silver', label: msg('Silver'), field: 'qualityBadgesStyle#silver' },
-  { id: 'community-badge', label: msg('Community Badge'), field: 'qualityBadgesStyle#community-badge' },
 ];
 
 function WhereToWatch() {

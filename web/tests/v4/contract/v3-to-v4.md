@@ -1,8 +1,8 @@
 # XRDB v3 to v4: where every option lives
 
-Generated from v3-inventory.md by build/mapping.py. **365 of 365 option lines mapped, none unplaced**: 342 the v3 configurator draws, and 23 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json).
+Generated from v3-inventory.md by build/mapping.py. **362 of 362 option lines mapped, none unplaced**: 342 the v3 configurator draws, and 20 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json). The parser also accepts media, silver and community-badge as quality badge styles, but they draw exactly as Tile, so they are not listed.
 
-Changes: API 17, Added 6, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
+Changes: API 17, Added 3, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
 
 186 of them are drawn in the mockups (the HTML carries `data-field` with the v3 name, so a test can grep for it). The rest belong to sections that are mapped but not mocked: Ratings, Scores, Quality and Streaming, Output and Profile.
 
@@ -360,10 +360,7 @@ One default differs between the Go parser and the configurator on purpose: the r
 | `persist:session` | 8. | sessionStorage keeps media type, title, picked flag, all 4 surface configs, loaded profile (minus password) across reloads; localStorage keeps fine-tuning switch, pins, recent profiles, remembered key/passwords | Start › Kept on Reload | Same | Behavior unchanged; now described. | start.html |
 | `artworkSource#kitsu` | 9a. | "Kitsu" | Artwork › Artwork Source (suggested) | Added | Server accepts it and renders it; v3 never offered it. Needs a yes before v4 offers it. |  |
 | `artworkSource#mediux` | 9a. | "MediUX" | Artwork › Artwork Source (suggested) | Added | Server accepts it and renders it; v3 never offered it. Needs a yes before v4 offers it. |  |
-| `qualityBadgesStyle#square` | 9a. | "Square" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. What it draws is not traced yet. |  |
-| `qualityBadgesStyle#media` | 9a. | "Media" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. What it draws is not traced yet. |  |
-| `qualityBadgesStyle#silver` | 9a. | "Silver" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. What it draws is not traced yet. |  |
-| `qualityBadgesStyle#community-badge` | 9a. | "Community badge" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. What it draws is not traced yet. |  |
+| `qualityBadgesStyle#square` | 9a. | "Square" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. Draws quality badges with square corners. |  |
 | `api:lang` | 9b. | "lang or language" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:tmdbKey` | 9b. | "tmdbKey" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:cb` | 9b. | "cb" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |

@@ -1,6 +1,6 @@
 {
   "source": "XRDB v3 configurator (web/components/configurator-*.tsx), inventoried 2026-12-02; server-only entries (section 9) and corrections from the Go code at 49859385, see parity-audit.md",
-  "count": 366,
+  "count": 362,
   "configKeys": 267,
   "exposedInV3": 342,
   "notExposedInV3": 24,
@@ -5551,52 +5551,7 @@
       "exposedInV3": false,
       "value": "square",
       "values": "value square",
-      "help": "Accepted by the parser (config.go:2045-2050). v3 offers default (Glass), plain and tile only (QUALITY_STYLE_OPTIONS). What it draws on quality badges is not traced."
-    },
-    {
-      "id": "qualityBadgesStyle#media",
-      "key": "qualityBadgesStyle",
-      "kind": "value",
-      "group": "9a. Values and credentials (stored in the config or on the profile)",
-      "type": "segmented",
-      "label": "Media",
-      "labelSource": "proposed",
-      "v3Label": null,
-      "scope": "surface",
-      "exposedInV3": false,
-      "value": "media",
-      "values": "value media",
-      "help": "As above."
-    },
-    {
-      "id": "qualityBadgesStyle#silver",
-      "key": "qualityBadgesStyle",
-      "kind": "value",
-      "group": "9a. Values and credentials (stored in the config or on the profile)",
-      "type": "segmented",
-      "label": "Silver",
-      "labelSource": "proposed",
-      "v3Label": null,
-      "scope": "surface",
-      "exposedInV3": false,
-      "value": "silver",
-      "values": "value silver",
-      "help": "As above."
-    },
-    {
-      "id": "qualityBadgesStyle#community-badge",
-      "key": "qualityBadgesStyle",
-      "kind": "value",
-      "group": "9a. Values and credentials (stored in the config or on the profile)",
-      "type": "segmented",
-      "label": "Community badge",
-      "labelSource": "proposed",
-      "v3Label": null,
-      "scope": "surface",
-      "exposedInV3": false,
-      "value": "community-badge",
-      "values": "value community-badge",
-      "help": "As above."
+      "help": "Accepted by the parser (config.go:2045-2050) and drawn with square corners (badge_overlay.go). v3 offers default (Glass), plain and tile only (QUALITY_STYLE_OPTIONS). The parser also accepts media, silver and community-badge here, but quality badges draw those exactly as tile, so they are not listed."
     },
     {
       "id": "api:lang",
