@@ -732,7 +732,7 @@ export const DEFAULT_CONFIG: ConfigState = {
   badgeStyle: 'pill',
   badgeTheme: 'dark',
   ratings: ['imdb', 'tmdb'],
-  ageRating: false,
+  ageRating: true,
   genrePlaceholder: false,
   ageRatingPlaceholder: false,
   ratingRingPlaceholder: false,

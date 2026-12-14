@@ -42,7 +42,6 @@ func TestMissingCredentialIsNotConfigured(t *testing.T) {
 		name  string
 		fetch func() error
 	}{
-		{"mediux", func() error { _, err := NewMediUX("").Fetch(ctx, "movie", "603"); return err }},
 		{"mdblist", func() error { _, err := (&MDBList{}).Fetch(ctx, "movie", "tt1"); return err }},
 		{"omdb", func() error { _, err := (&OMDB{}).Fetch(ctx, "movie", "tt1"); return err }},
 	}

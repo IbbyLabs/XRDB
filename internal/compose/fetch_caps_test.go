@@ -2,7 +2,6 @@ package compose
 
 import (
 	"bytes"
-	"context"
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
@@ -10,7 +9,6 @@ import (
 	"image/png"
 	"io"
 	"net/http"
-	"strings"
 	"testing"
 )
 
@@ -85,42 +83,3 @@ func TestFetchProviderLogoRefusesOversizeBody(t *testing.T) {
 	}
 }
 
-func TestMediuxTokenOnlyGoesToTheAssetHost(t *testing.T) {
-	cases := map[string]bool{
-		"https://images.mediux.io/files/a.jpg":          true,
-		"https://IMAGES.mediux.io:443/files/a.jpg":      true,
-		"https://evilmediux.com/images.mediux.io":       false,
-		"https://images.mediux.io.evil.net/a.jpg":       false,
-		"https://mediux.com.evil.net/a.jpg":             false,
-		"https://evil.example/a.jpg?x=images.mediux.io": false,
-		"https://evil.example/images.mediux.io/a.jpg":   false,
-		"https://user@evil.example/#images.mediux.io":   false,
-	}
-	for u, want := range cases {
-		if got := isMediuxAssetURL(u); got != want {
-			t.Errorf("isMediuxAssetURL(%q) = %v, want %v", u, got, want)
-		}
-	}
-}
-
-func TestFetchRemoteSendsNoMediuxTokenToOtherHosts(t *testing.T) {
-	var auth []string
-	f := &httpFetcher{
-		mediuxKey: "secret-token",
-		client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-			auth = append(auth, r.Header.Get("Authorization"))
-			return okResponse([]byte("x")), nil
-		})},
-	}
-	for _, u := range []string{"https://evilmediux.com/a.jpg", "https://mediux.com.evil.net/a.jpg", "https://images.mediux.io/a.jpg"} {
-		if _, err := f.fetchRemote(context.Background(), u); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if auth[0] != "" || auth[1] != "" {
-		t.Errorf("a look-alike host received the token: %q", auth[:2])
-	}
-	if !strings.HasPrefix(auth[2], "Bearer ") {
-		t.Errorf("the MediUX host got no token: %q", auth[2])
-	}
-}

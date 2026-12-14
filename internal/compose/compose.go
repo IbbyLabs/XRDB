@@ -16,7 +16,6 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
-	neturl "net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -647,17 +646,6 @@ func (p *Pipeline) isAnimeTitle(ctx context.Context, req Request) bool {
 	return ok
 }
 
-const mediuxAssetHost = "images.mediux.io"
-
-// isMediuxAssetURL reports whether the URL's host is exactly the MediUX asset host.
-func isMediuxAssetURL(raw string) bool {
-	u, err := neturl.Parse(raw)
-	if err != nil {
-		return false
-	}
-	return strings.EqualFold(u.Hostname(), mediuxAssetHost)
-}
-
 // imageFetcher abstracts HTTP image retrieval for testing.
 type imageFetcher interface {
 	Fetch(ctx context.Context, url string) ([]byte, error)
@@ -668,17 +656,12 @@ const maxImageBytes = 20 * 1024 * 1024 // 20 MiB
 // httpFetcher is the production imageFetcher.
 type httpFetcher struct {
 	client *http.Client
-	// mediuxKey is the instance MediUX token used for images.mediux.io asset
-	// fetches when the render carries no owner token. MediUX gates every asset
-	// behind the Bearer header.
-	mediuxKey string
 	// store keeps fetched images on disk when the operator turned it on.
 	store *sourceArtCache
 }
 
 func (f *httpFetcher) Fetch(ctx context.Context, url string) ([]byte, error) {
-	// MediUX assets need the caller's token, so a stored copy would skip its check.
-	if f.store == nil || isMediuxAssetURL(url) {
+	if f.store == nil {
 		return f.fetchRemote(ctx, url)
 	}
 	return f.store.fetch(ctx, url, func(ctx context.Context) ([]byte, error) {
@@ -690,13 +673,6 @@ func (f *httpFetcher) fetchRemote(ctx context.Context, url string) ([]byte, erro
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
-	}
-	// MediUX serves its assets only to an authenticated request, so the token
-	// (owner's own, else the instance default) rides the image fetch too.
-	if isMediuxAssetURL(url) {
-		if tok := provider.MediuxTokenFor(ctx, f.mediuxKey); tok != "" {
-			req.Header.Set("Authorization", "Bearer "+tok)
-		}
 	}
 	resp, err := f.client.Do(req)
 	if err != nil {
@@ -1301,14 +1277,6 @@ func (p *Pipeline) SetArtFetchTimeout(d time.Duration) {
 	}
 	if f, ok := p.fetcher.(*httpFetcher); ok {
 		f.client.Timeout = d
-	}
-}
-
-// SetMediuxKey gives the image fetcher the instance MediUX token for asset
-// fetches. No-op when the fetcher is a test double.
-func (p *Pipeline) SetMediuxKey(key string) {
-	if f, ok := p.fetcher.(*httpFetcher); ok {
-		f.mediuxKey = key
 	}
 }
 
