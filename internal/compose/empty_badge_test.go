@@ -175,17 +175,15 @@ func TestMediUXErrorReasons(t *testing.T) {
 	p := &Pipeline{ratings: newRatingsCache(time.Hour, nil)}
 	req := Request{ContentType: "movie", MediaID: "tt1"}
 	cases := []struct {
-		name  string
-		token string
-		id    string
-		want  string
+		name string
+		id   string
+		want string
 	}{
-		{"no token", "", "603", emptyNotConfigured},
-		{"not a TMDB id", "token", "tt1", emptyNoRating},
+		{"not a TMDB id", "tt1", emptyNoRating},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			prov := provider.NewMediUX(tc.token)
+			prov := provider.NewMediUX()
 			_, err := prov.Fetch(context.Background(), "movie", tc.id)
 			if err == nil {
 				t.Fatal("setup: MediUX answered")

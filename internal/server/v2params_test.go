@@ -120,7 +120,7 @@ func TestARejectedTMDBKeyIsAnnouncedInAHeader(t *testing.T) {
 // The map a render carries may be a stored profile's own, so adding a URL key
 // to it would hand that key to every later render of that profile.
 func TestKeysFromCopies(t *testing.T) {
-	stored := map[string]string{provider.KeyMediux: "m"}
+	stored := map[string]string{provider.KeyOMDB: "m"}
 	ctx := provider.WithKeys(context.Background(), stored)
 
 	got := provider.KeysFrom(ctx)

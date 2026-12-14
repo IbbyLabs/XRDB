@@ -166,7 +166,7 @@ func main() {
 	// user agent alongside the client id.
 	provider.SetAppVersion(cfg.Version)
 	reg.Register(provider.NewSIMKL(cfg.SIMKLClientID))
-	reg.Register(provider.NewMediUX(cfg.MediuxAPIKey))
+	reg.Register(provider.NewMediUX())
 	reg.Register(provider.NewPMDB(cfg.PMDBAPIKey, tmdbClient))
 	// IMDb local dataset — enabled when XRDB_IMDB_DATASET_DIR is set.
 	var imdbRefresher *provider.IMDbDataset
@@ -217,7 +217,6 @@ func main() {
 		// to wait, or a slot is still held when everyone behind it is refused.
 		pipeline.SetRenderQueueWait(cfg.RenderQueueWait)
 		pipeline.SetRenderQueueWaitBulk(cfg.RenderQueueWaitBulk)
-		pipeline.SetMediuxKey(cfg.MediuxAPIKey)
 		pipeline.SetSourceArtCache(cfg.CacheDir, cfg.SourceArtCacheBytes, cfg.SourceArtCacheTTL, logger)
 		pipeline.SetRatingsCacheTTL(cfg.RatingsCacheTTL)
 		// Ratings are metered by the request upstream, and one source meters by the

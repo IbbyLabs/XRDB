@@ -1,93 +1,94 @@
 package provider
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"path"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
-// mediuxGraphQL is MediUX's GraphQL endpoint, and mediuxAssets is where a poster
-// or backdrop asset is fetched by id. Both require the Bearer token.
+// MediUX's public API and image host. Reading artwork needs no key.
 var (
-	mediuxGraphQL = sourceBaseURL("MEDIUX_GRAPHQL", "https://images.mediux.io/graphql")
-	mediuxAssets  = sourceBaseURL("MEDIUX_ASSETS", "https://images.mediux.io/assets/")
+	mediuxAPI    = sourceBaseURL("MEDIUX_API", "https://api.mediux.io")
+	mediuxImages = sourceBaseURL("MEDIUX_IMAGES", "https://img.mediux.io")
 )
 
-// MediUX is a curated-artwork source. It is keyed on a TMDB id and returns the
-// poster and backdrop from the most popular community set for a title. The API
-// is in beta and every request — the GraphQL query and each image — needs a
-// per-user Bearer token, so a title with no configured token yields nothing.
+const (
+	mediuxFoundTTL    = 24 * time.Hour
+	mediuxNotFoundTTL = 6 * time.Hour
+	mediuxMaxBody     = 8 << 20
+	mediuxSweepAt     = 4096
+)
+
+// MediUX is a curated-artwork source keyed on a TMDB id. It returns the poster
+// and backdrop from the most downloaded community sets for a title.
 type MediUX struct {
-	mu         sync.RWMutex
-	apiKey     string
-	baseURL    string // overrides mediuxGraphQL; set in tests
+	baseURL    string // overrides mediuxAPI; set in tests
+	imageBase  string // overrides mediuxImages; set in tests
 	httpClient *http.Client
+	lookup     *http.Client
+
+	flight singleflight.Group
+	mu     sync.Mutex
+	cache  map[string]mediuxEntry
 }
 
-// NewMediUX creates a MediUX provider with an instance-default API key. An
-// owner-supplied key on the render context takes precedence.
-func NewMediUX(apiKey string) *MediUX {
-	return &MediUX{apiKey: apiKey, httpClient: newHTTPClient("mediux", 12*time.Second)}
+type mediuxEntry struct {
+	meta    *MediaMeta
+	expires time.Time
+}
+
+// NewMediUX creates the MediUX provider.
+func NewMediUX() *MediUX {
+	client := newHTTPClient("mediux", 12*time.Second)
+	lookup := *client
+	lookup.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &MediUX{httpClient: client, lookup: &lookup}
 }
 
 func (m *MediUX) Name() string { return "mediux" }
 
-// UpdateCredentials swaps the instance key without a restart.
-func (m *MediUX) UpdateCredentials(apiKey string) {
-	m.mu.Lock()
-	m.apiKey = apiKey
-	m.mu.Unlock()
-}
-
-// HasCredentials reports whether the provider can authenticate at all.
-func (m *MediUX) HasCredentials() bool {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.apiKey != ""
-}
-
-// key resolves the token for this render: the owner's own if present, else the
-// instance default.
-func (m *MediUX) key(ctx context.Context) string {
-	if k := keyFrom(ctx, KeyMediux); k != "" {
-		return k
+func (m *MediUX) api() string {
+	if m.baseURL != "" {
+		return strings.TrimRight(m.baseURL, "/")
 	}
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.apiKey
+	return strings.TrimRight(mediuxAPI, "/")
 }
 
-const mediuxSetsQuery = `query($id: ID!){movies_by_id(id:$id){movie_sets(filter:{_or:[{movie_poster:{id:{_neq:null}}},{movie_backdrop:{id:{_neq:null}}}]}){popularity movie_poster{id} movie_backdrop{id}}}}`
-
-type mediuxResponse struct {
-	Data struct {
-		Movie *struct {
-			Sets []mediuxSet `json:"movie_sets"`
-		} `json:"movies_by_id"`
-	} `json:"data"`
-	Errors []struct {
-		Message    string `json:"message"`
-		Extensions struct {
-			Code string `json:"code"`
-		} `json:"extensions"`
-	} `json:"errors"`
+func (m *MediUX) images() string {
+	if m.imageBase != "" {
+		return strings.TrimRight(m.imageBase, "/")
+	}
+	return strings.TrimRight(mediuxImages, "/")
 }
 
-type mediuxSet struct {
-	Popularity float64       `json:"popularity"`
-	Poster     []mediuxAsset `json:"movie_poster"`
-	Backdrop   []mediuxAsset `json:"movie_backdrop"`
+type mediuxSetSummary struct {
+	ID            int `json:"id"`
+	DownloadCount int `json:"downloadCount"`
 }
 
 type mediuxAsset struct {
-	ID string `json:"id"`
+	ID        string `json:"id"`
+	Extension string `json:"extension"`
+	Set       *struct {
+		ID int `json:"id"`
+	} `json:"set"`
+}
+
+type mediuxAssets struct {
+	Posters   []mediuxAsset `json:"posters"`
+	Backdrops []mediuxAsset `json:"backdrops"`
 }
 
 // Fetch satisfies the Provider interface, delegating to FetchArtwork.
@@ -95,84 +96,235 @@ func (m *MediUX) Fetch(ctx context.Context, mediaType, id string) (*MediaMeta, e
 	return m.FetchArtwork(ctx, mediaType, id, ArtworkOptions{})
 }
 
-// FetchArtwork returns the poster and backdrop from the most popular set for a
-// TMDB id. The id must be numeric (TMDB); a tt-id has to be resolved first, so
-// the pipeline passes the resolved TMDB id.
-func (m *MediUX) FetchArtwork(ctx context.Context, mediaType, id string, opts ArtworkOptions) (*MediaMeta, error) {
-	token := m.key(ctx)
-	if token == "" {
-		return nil, fmt.Errorf("mediux: no api token configured: %w", ErrNotConfigured)
-	}
+// FetchArtwork returns the poster and backdrop for a numeric TMDB id. Answers
+// are held for a while, since MediUX limits repeat requests for one URL.
+func (m *MediUX) FetchArtwork(ctx context.Context, mediaType, id string, _ ArtworkOptions) (*MediaMeta, error) {
 	tmdbID := strings.TrimSpace(id)
 	if tmdbID == "" || !isNumericID(tmdbID) {
 		return nil, fmt.Errorf("mediux: needs a numeric TMDB id, got %q: %w", id, errNotFound)
 	}
-
-	body, _ := json.Marshal(map[string]any{
-		"query":     mediuxSetsQuery,
-		"variables": map[string]string{"id": tmdbID},
-	})
-	base := m.baseURL
-	if base == "" {
-		base = mediuxGraphQL
+	family := mediuxFamily(mediaType)
+	key := family + "/" + tmdbID
+	if meta, ok := m.cached(key); ok {
+		if meta == nil {
+			return nil, fmt.Errorf("mediux: no artwork for %s: %w", key, errNotFound)
+		}
+		return cloneMeta(meta), nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base, bytes.NewReader(body))
+	v, err, _ := m.flight.Do(key, func() (any, error) {
+		meta, err := m.fetch(ctx, family, tmdbID)
+		switch {
+		case err == nil:
+			m.store(key, meta, mediuxFoundTTL)
+		case errors.Is(err, errNotFound):
+			m.store(key, nil, mediuxNotFoundTTL)
+		}
+		return meta, err
+	})
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+token)
+	return cloneMeta(v.(*MediaMeta)), nil
+}
 
-	resp, err := m.httpClient.Do(req)
+func (m *MediUX) fetch(ctx context.Context, family, tmdbID string) (*MediaMeta, error) {
+	mediuxID, err := m.resolve(ctx, family, tmdbID)
+	if err != nil {
+		return nil, err
+	}
+	var sets []mediuxSetSummary
+	if err := m.get(ctx, "/"+family+"/"+mediuxID+"/sets", &sets); err != nil {
+		return nil, err
+	}
+	var assets mediuxAssets
+	if err := m.get(ctx, "/"+family+"/"+mediuxID+"/assets", &assets); err != nil {
+		return nil, err
+	}
+	meta := m.mediaFromAssets(sets, assets)
+	if meta.PosterURL == "" && meta.BackdropURL == "" {
+		return nil, fmt.Errorf("mediux: no artwork for %s/%s: %w", family, tmdbID, errNotFound)
+	}
+	return meta, nil
+}
+
+// resolve maps a TMDB id to MediUX's own id through its provider lookup, which
+// answers with a redirect to the title.
+func (m *MediUX) resolve(ctx context.Context, family, tmdbID string) (string, error) {
+	resp, err := m.do(ctx, m.lookup, "/"+family+"/tmdb/"+tmdbID)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, mediuxMaxBody))
+	switch resp.StatusCode {
+	case http.StatusFound, http.StatusMovedPermanently, http.StatusSeeOther, http.StatusTemporaryRedirect:
+	case http.StatusNotFound:
+		return "", fmt.Errorf("mediux: no %s for TMDB id %s: %w", family, tmdbID, errNotFound)
+	default:
+		return "", mediuxStatusError(resp)
+	}
+	loc, err := url.Parse(resp.Header.Get("Location"))
+	if err != nil {
+		return "", fmt.Errorf("mediux: lookup redirect: %w", err)
+	}
+	id := path.Base(loc.Path)
+	if !isNumericID(id) {
+		return "", fmt.Errorf("mediux: lookup redirect to %q has no id", loc.Path)
+	}
+	return id, nil
+}
+
+func (m *MediUX) get(ctx context.Context, apiPath string, out any) error {
+	resp, err := m.do(ctx, m.httpClient, apiPath)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+		return fmt.Errorf("mediux: %s: %w", apiPath, errNotFound)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return mediuxStatusError(resp)
+	}
+	var env struct {
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, mediuxMaxBody)).Decode(&env); err != nil {
+		return fmt.Errorf("mediux: decode %s: %w", apiPath, err)
+	}
+	if len(env.Data) == 0 || string(env.Data) == "null" {
+		return fmt.Errorf("mediux: %s: %w", apiPath, errNotFound)
+	}
+	if err := json.Unmarshal(env.Data, out); err != nil {
+		return fmt.Errorf("mediux: decode %s: %w", apiPath, err)
+	}
+	return nil
+}
+
+func (m *MediUX) do(ctx context.Context, client *http.Client, apiPath string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.api()+apiPath, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "XRDB/"+version()+" (+https://ibbylabs.dev)")
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("mediux: request: %w", redactHTTPErr(err))
 	}
-	defer resp.Body.Close()
-	switch resp.StatusCode {
-	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
-		return nil, &RateLimitError{Source: "mediux", Status: resp.StatusCode,
-			RetryAfter: retryAfter(resp.Header.Get("Retry-After"))}
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, fmt.Errorf("mediux: unauthorized (check api token): %w", HTTPFault("mediux", resp.StatusCode))
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, HTTPFault("mediux", resp.StatusCode)
-	}
-
-	var out mediuxResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, fmt.Errorf("mediux: decode: %w", err)
-	}
-	if len(out.Errors) > 0 {
-		return nil, mediuxGraphQLError(tmdbID, out.Errors[0].Extensions.Code, out.Errors[0].Message)
-	}
-	if out.Data.Movie == nil || len(out.Data.Movie.Sets) == 0 {
-		return nil, fmt.Errorf("mediux: no set for %q: %w", tmdbID, errNotFound)
-	}
-	return mediaFromSets(out.Data.Movie.Sets), nil
+	return resp, nil
 }
 
-// mediaFromSets picks the most popular set that has a poster, and separately the
-// most popular with a backdrop, so a set that only contributes one does not deny
-// the other.
-func mediaFromSets(sets []mediuxSet) *MediaMeta {
-	byPop := make([]mediuxSet, len(sets))
-	copy(byPop, sets)
-	sort.SliceStable(byPop, func(i, j int) bool { return byPop[i].Popularity > byPop[j].Popularity })
+// mediuxStatusError turns a non-success answer into an error, logging MediUX's
+// own error code.
+func mediuxStatusError(resp *http.Response) error {
+	switch resp.StatusCode {
+	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
+		wait := retryAfter(resp.Header.Get("Retry-After"))
+		if wait == 0 && resp.StatusCode == http.StatusTooManyRequests {
+			wait = 10 * time.Minute
+		}
+		return &RateLimitError{Source: "mediux", Status: resp.StatusCode, RetryAfter: wait}
+	}
+	var env struct {
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&env) == nil && env.Error.Code != "" {
+		slog.Default().Warn("MediUX refused a request",
+			"status", resp.StatusCode, "code", env.Error.Code, "message", env.Error.Message)
+	}
+	return HTTPFault("mediux", resp.StatusCode)
+}
 
-	meta := &MediaMeta{}
-	for _, s := range byPop {
-		if meta.PosterURL == "" && len(s.Poster) > 0 && s.Poster[0].ID != "" {
-			meta.PosterURL = mediuxAssets + s.Poster[0].ID
+// mediaFromAssets takes the poster and the backdrop each from the most
+// downloaded set that has one.
+func (m *MediUX) mediaFromAssets(sets []mediuxSetSummary, assets mediuxAssets) *MediaMeta {
+	downloads := make(map[int]int, len(sets))
+	for _, s := range sets {
+		downloads[s.ID] = s.DownloadCount
+	}
+	return &MediaMeta{
+		PosterURL:   m.imageURL(bestAsset(assets.Posters, downloads)),
+		BackdropURL: m.imageURL(bestAsset(assets.Backdrops, downloads)),
+	}
+}
+
+func bestAsset(list []mediuxAsset, downloads map[int]int) *mediuxAsset {
+	score := func(a mediuxAsset) int {
+		if a.Set == nil {
+			return -1
 		}
-		if meta.BackdropURL == "" && len(s.Backdrop) > 0 && s.Backdrop[0].ID != "" {
-			meta.BackdropURL = mediuxAssets + s.Backdrop[0].ID
+		if n, ok := downloads[a.Set.ID]; ok {
+			return n
 		}
-		if meta.PosterURL != "" && meta.BackdropURL != "" {
-			break
+		return -1
+	}
+	ranked := make([]mediuxAsset, 0, len(list))
+	for _, a := range list {
+		if a.ID != "" {
+			ranked = append(ranked, a)
 		}
 	}
-	return meta
+	if len(ranked) == 0 {
+		return nil
+	}
+	sort.SliceStable(ranked, func(i, j int) bool { return score(ranked[i]) > score(ranked[j]) })
+	return &ranked[0]
+}
+
+// imageURL is the asset's JPG copy, which fits a poster in 1000×1500 and a
+// backdrop in 3840×2160.
+func (m *MediUX) imageURL(a *mediuxAsset) string {
+	if a == nil {
+		return ""
+	}
+	return m.images() + "/assets/jpg/" + url.PathEscape(a.ID) + ".jpg"
+}
+
+func mediuxFamily(mediaType string) string {
+	switch strings.ToLower(strings.TrimSpace(mediaType)) {
+	case "series", "tv", "show", "shows":
+		return "shows"
+	}
+	return "movies"
+}
+
+func (m *MediUX) cached(key string) (*MediaMeta, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.cache[key]
+	if !ok || time.Now().After(e.expires) {
+		return nil, false
+	}
+	return e.meta, true
+}
+
+func (m *MediUX) store(key string, meta *MediaMeta, ttl time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cache == nil {
+		m.cache = make(map[string]mediuxEntry)
+	}
+	now := time.Now()
+	if len(m.cache) >= mediuxSweepAt {
+		for k, e := range m.cache {
+			if now.After(e.expires) {
+				delete(m.cache, k)
+			}
+		}
+	}
+	m.cache[key] = mediuxEntry{meta: meta, expires: now.Add(ttl)}
+}
+
+func cloneMeta(meta *MediaMeta) *MediaMeta {
+	if meta == nil {
+		return nil
+	}
+	c := *meta
+	return &c
 }
 
 // maxNumericIDLen is longer than any TMDB, TVDB or MediUX id.
@@ -188,22 +340,4 @@ func isNumericID(s string) bool {
 		}
 	}
 	return true
-}
-
-// A credential or transport fault answers non-200 and never reaches here, so an
-// error alongside a 200 is the server's answer about one title. FORBIDDEN is
-// what MediUX returns for a record it will not serve, which is not-found from
-// where we stand.
-//
-// An unrecognised code is treated the same way but logged, because the cost of
-// calling a per-title fact a source failure is a healthy source held out of every
-// render, and the cost of the reverse is one title's artwork missing.
-func mediuxGraphQLError(tmdbID, code, message string) error {
-	switch strings.ToUpper(strings.TrimSpace(code)) {
-	case "FORBIDDEN", "NOT_FOUND", "RECORD_NOT_FOUND":
-	default:
-		slog.Default().Warn("MediUX answered with an unfamiliar error code",
-			"tmdb_id", tmdbID, "code", code, "message", message)
-	}
-	return fmt.Errorf("mediux: %s: %w", message, errNotFound)
 }
