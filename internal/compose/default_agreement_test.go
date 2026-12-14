@@ -29,7 +29,7 @@ import (
 // Either align the two defaults, or send it explicitly from buildSrc's
 // ALWAYS_SEND and name it below.
 var sentExplicitly = map[string]string{
-	"ratings":   "same two sources, opposite order",
+	"ratings": "same two sources, opposite order",
 }
 
 // These reach ArtworkOptions, and the stub provider fingerprints every artwork

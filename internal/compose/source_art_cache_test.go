@@ -204,4 +204,3 @@ func TestSourceArtCacheCorruptFileRefetches(t *testing.T) {
 		t.Fatal("path outside store dir")
 	}
 }
-
