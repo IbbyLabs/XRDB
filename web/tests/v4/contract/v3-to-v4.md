@@ -1,8 +1,8 @@
 # XRDB v3 to v4: where every option lives
 
-Generated from v3-inventory.md by build/mapping.py. **366 of 366 option lines mapped, none unplaced**: 342 the v3 configurator draws, and 24 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json).
+Generated from v3-inventory.md by build/mapping.py. **365 of 365 option lines mapped, none unplaced**: 342 the v3 configurator draws, and 23 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json).
 
-Changes: API 17, Added 7, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
+Changes: API 17, Added 6, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
 
 186 of them are drawn in the mockups (the HTML carries `data-field` with the v3 name, so a test can grep for it). The rest belong to sections that are mapped but not mocked: Ratings, Scores, Quality and Streaming, Output and Profile.
 
@@ -12,7 +12,7 @@ v4 sections: Start · Artwork · Ratings · Scores · Badges · Quality and Stre
 
 Same = same control in the same group, in the new layout. Moved = new home. Renamed = new label or value wording. Merged = folded into another control. Promoted = out of fine tuning. Added = the server supports it but v3 never offered it; the home is a suggestion that needs a yes. API = a request-level input with no control.
 
-Two defaults conflict between the Go parser and the v3 configurator, ageRating and the ratings order. v3-options.json records both values under defaultConflicts; this table does not pick one.
+One default differs between the Go parser and the configurator on purpose: the ratings order. New configs start on IMDb then TMDB; a URL with no ratings keeps TMDB first, so existing setups do not change. v3-options.json records both values under defaultConflicts.
 
 | v3 field | v3 group | v3 label | v4 home | Change | Note | Mockup |
 |---|---|---|---|---|---|---|
@@ -364,7 +364,6 @@ Two defaults conflict between the Go parser and the v3 configurator, ageRating a
 | `qualityBadgesStyle#media` | 9a. | "Media" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. What it draws is not traced yet. |  |
 | `qualityBadgesStyle#silver` | 9a. | "Silver" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. What it draws is not traced yet. |  |
 | `qualityBadgesStyle#community-badge` | 9a. | "Community badge" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. What it draws is not traced yet. |  |
-| `providerKeys#mediux` | 9a. | "MediUX" | Profile › Your Own API Keys (suggested) | Added | Server reads a MediUX key; v3 has no field for it. |  |
 | `api:lang` | 9b. | "lang or language" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:tmdbKey` | 9b. | "tmdbKey" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:cb` | 9b. | "cb" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |

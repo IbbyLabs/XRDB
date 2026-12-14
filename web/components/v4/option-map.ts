@@ -350,7 +350,6 @@ export const OPTION_SECTIONS: Record<string, string> = {
   "qualityBadgesStyle#media": "streaming",
   "qualityBadgesStyle#silver": "streaming",
   "qualityBadgesStyle#community-badge": "streaming",
-  "providerKeys#mediux": "profile",
   "api:lang": "api",
   "api:tmdbKey": "api",
   "api:cb": "api",
@@ -649,5 +648,4 @@ export const ADDED_OPTIONS: readonly string[] = [
   "qualityBadgesStyle#media",
   "qualityBadgesStyle#silver",
   "qualityBadgesStyle#community-badge",
-  "providerKeys#mediux",
 ];

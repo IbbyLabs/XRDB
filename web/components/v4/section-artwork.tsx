@@ -14,7 +14,7 @@ import {
 const SOURCES: readonly (Option & { desc?: string })[] = [
   ...ARTWORK_OPTIONS,
   { id: 'kitsu', label: 'Kitsu', desc: msg('Kitsu anime artwork, for anime titles'), field: 'artworkSource#kitsu' },
-  { id: 'mediux', label: 'MediUX', desc: msg('MediUX community sets; needs a MediUX key on the server or your profile'), field: 'artworkSource#mediux' },
+  { id: 'mediux', label: 'MediUX', desc: msg('MediUX community sets'), field: 'artworkSource#mediux' },
 ];
 const PER_TYPE: readonly Option[] = [{ id: '', label: msg('Default') }, ...SOURCES.map(({ id, label }) => ({ id, label }))];
 const RANDOM_TEXT: readonly Option[] = [

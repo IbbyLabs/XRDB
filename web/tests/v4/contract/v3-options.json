@@ -19,20 +19,8 @@
     "fineTuning: true marks options v3 shows only with the Fine tuning switch on. For config keys it is computed from the v3 source: a key written inside a fine && block or a *Fine component (build/v3-fine-keys.json)."
   ],
   "defaultConflicts": {
-    "note": "Held open on the server side in internal/imageconfig/defaults_match_configurator_test.go:92-95. Saved profiles store every key, so DEFAULT_CONFIG wins for them; the live preview omits keys equal to DEFAULT_CONFIG except ALWAYS_SEND = {ageRating, ratings} (configurator-types.ts:438, configurator-client.tsx:245), which exists because of these two keys. The per-entry default fields below are DEFAULT_CONFIG.",
+    "note": "ageRating was settled on 14 Dec 2026: on in both. The ratings order stays different on purpose: the configurator starts new configs on IMDb then TMDB and always sends it, while a URL with no ratings keeps the Go default of TMDB first, so existing setups and their render cache keys do not move. Held in internal/imageconfig/defaults_match_configurator_test.go.",
     "keys": [
-      {
-        "key": "ageRating",
-        "go": {
-          "value": true,
-          "source": "internal/imageconfig/config.go:872 (Default())"
-        },
-        "configurator": {
-          "value": false,
-          "source": "web/components/configurator-types.ts:734 (DEFAULT_CONFIG)"
-        },
-        "effect": "Whether the age rating badge draws when a config leaves the key unset."
-      },
       {
         "key": "ratings",
         "go": {
@@ -5609,20 +5597,6 @@
       "value": "community-badge",
       "values": "value community-badge",
       "help": "As above."
-    },
-    {
-      "id": "providerKeys#mediux",
-      "key": null,
-      "kind": "credential",
-      "group": "9a. Values and credentials (stored in the config or on the profile)",
-      "type": "password",
-      "label": "MediUX",
-      "labelSource": "proposed",
-      "v3Label": null,
-      "scope": "config",
-      "exposedInV3": false,
-      "values": "write-only per-profile key, like the other provider keys",
-      "help": "Accepted as a provider key (internal/provider/keys.go:31,42; used at :136) for the MediUX artwork source. Missing from PROVIDER_KEY_FIELDS (profile-panel.tsx:87-96), whose comment says it must match provider.SupportedKeys."
     },
     {
       "id": "api:lang",

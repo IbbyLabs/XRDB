@@ -54,7 +54,7 @@ export function HelpContent() {
               ['Cinemeta', t("Stremio's Cinemeta catalogue artwork.")],
               ['OMDb', t('OMDb poster art; posters only, and needs an OMDb API key')],
               ['Kitsu', t('Kitsu anime artwork, for anime titles')],
-              ['MediUX', t('MediUX community sets; needs a MediUX key on the server or your profile')],
+              ['MediUX', t('MediUX community sets')],
               [t('Random'), t('Pick a different source on each render.')],
             ])}
             <p>{rich('<i>Text on poster</i> chooses how much title text the artwork carries: <i>Original</i> keeps it, <i>Clean</i> prefers minimal text, and <i>Textless</i> prefers none.', MARKUP)}</p>

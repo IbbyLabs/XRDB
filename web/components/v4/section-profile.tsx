@@ -10,7 +10,6 @@ import { Icon } from './icons';
 
 const KEY_FIELDS: readonly { id: string; label: string; placeholder?: string; field?: string }[] = [
   ...PROVIDER_KEY_FIELDS,
-  { id: 'mediux', label: 'MediUX', field: 'providerKeys#mediux' },
 ];
 
 function SignedOut({ pr }: { pr: ProfileSession }) {
