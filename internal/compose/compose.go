@@ -572,33 +572,38 @@ func isNumericID(s string) bool {
 }
 
 // tmdbNumericID resolves the request to a numeric TMDB id, which MediUX is keyed
-// on. A tmdb: id or a known id already in hand is used directly; a tt-id is
-// resolved through the TMDB provider.
-func (p *Pipeline) tmdbNumericID(ctx context.Context, req Request, known string) (string, bool) {
+// on, and the kind TMDB filed it under when that is known. A tmdb: id or a known
+// id already in hand is used directly; a tt-id is resolved through the TMDB
+// provider.
+func (p *Pipeline) tmdbNumericID(ctx context.Context, req Request, known, knownType string) (string, string, bool) {
 	if isNumericID(known) {
-		return known, true
+		return known, knownType, true
 	}
 	if rest, ok := strings.CutPrefix(titleID(req.MediaID), "tmdb:"); ok {
 		// tmdb:movie:1726 / tmdb:1726 — take the trailing number.
 		parts := strings.Split(rest, ":")
 		last := parts[len(parts)-1]
 		if isNumericID(last) {
-			return last, true
+			kind := ""
+			if len(parts) > 1 {
+				kind = parts[0]
+			}
+			return last, kind, true
 		}
 	}
 	tmdb := p.providers.Get("tmdb")
 	if tmdb == nil {
-		return "", false
+		return "", "", false
 	}
 	ident, ok := tmdb.(provider.TitleIdentifier)
 	if !ok {
-		return "", false
+		return "", "", false
 	}
-	id, _, err := ident.IdentifyID(ctx, titleID(req.MediaID), req.ContentType)
+	id, kind, err := ident.IdentifyID(ctx, titleID(req.MediaID), req.ContentType)
 	if err != nil || !isNumericID(id) {
-		return "", false
+		return "", "", false
 	}
-	return id, true
+	return id, kind, true
 }
 
 // titleID is the id that names the *title*, which for an episode is its series.
@@ -2534,16 +2539,20 @@ func (p *Pipeline) fetchSourceImageAndMeta(ctx context.Context, req Request) (_ 
 		}
 		// MediUX is keyed on the numeric TMDB id, so a tt-id is resolved first.
 		// A title that cannot be resolved falls through to the next source.
+		sourceType := contentType
 		if name == string(imageconfig.ArtworkMediux) {
-			id, ok := p.tmdbNumericID(ctx, req, knownID)
+			id, kind, ok := p.tmdbNumericID(ctx, req, knownID, knownType)
 			if !ok {
 				p.log().DebugContext(ctx, "No numeric TMDB id was resolved for this title, so MediUX is skipped",
 					"id", logging.RequestID(ctx), "media_id", req.MediaID)
 				continue
 			}
 			p.log().DebugContext(ctx, "Resolved the title to a numeric TMDB id",
-				"id", logging.RequestID(ctx), "media_id", req.MediaID, "tmdb_id", id)
+				"id", logging.RequestID(ctx), "media_id", req.MediaID, "tmdb_id", id, "kind", kind)
 			providerID = id
+			if kind != "" {
+				sourceType = kind
+			}
 		}
 		var meta *provider.MediaMeta
 		var err error
@@ -2558,10 +2567,10 @@ func (p *Pipeline) fetchSourceImageAndMeta(ctx context.Context, req Request) (_ 
 				srcOpts.TMDBID = baseMeta.TMDBID
 			}
 			waitingOn, waitingFor = name, "metadata"
-			meta, err = af.FetchArtwork(ctx, contentType, providerID, srcOpts)
+			meta, err = af.FetchArtwork(ctx, sourceType, providerID, srcOpts)
 		} else {
 			waitingOn, waitingFor = name, "metadata"
-			meta, err = prov.Fetch(ctx, contentType, providerID)
+			meta, err = prov.Fetch(ctx, sourceType, providerID)
 		}
 		if err != nil || meta == nil {
 			p.log().DebugContext(ctx, "A metadata provider returned no result",

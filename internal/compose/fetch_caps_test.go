@@ -82,4 +82,3 @@ func TestFetchProviderLogoRefusesOversizeBody(t *testing.T) {
 		t.Error("an ordinary logo was refused")
 	}
 }
-
