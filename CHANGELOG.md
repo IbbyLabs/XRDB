@@ -2,6 +2,25 @@
 
 All notable changes to XRDB are documented here.
 
+## [3.158.0](https://github.com/IbbyLabs/XRDB/compare/v3.157.0...v3.158.0) (2026-12-14)
+
+
+### Added
+
+* **mediux:** read artwork from MediUX's public API, films and series ([124be89](https://github.com/IbbyLabs/XRDB/commit/124be893db590bcf8cf42d095b3e7fea42e31bde))
+
+
+### Fixed
+
+* **mediux:** ask for series artwork when TMDB says the title is a series ([2767dab](https://github.com/IbbyLabs/XRDB/commit/2767dab4852ab8e6f23b7910004880e3cf8b0776))
+* **web:** start new configs with the age rating badge on ([72968ec](https://github.com/IbbyLabs/XRDB/commit/72968ec7f602738dcd38c42589affc59d616f1ef))
+* **web:** stop always sending ageRating now the defaults agree ([df95ec8](https://github.com/IbbyLabs/XRDB/commit/df95ec83831036165a2ae9d044d4c3e086c0daed))
+
+
+### Documentation
+
+* **product-context:** regenerate for MediUX ([8b19486](https://github.com/IbbyLabs/XRDB/commit/8b19486f3f54f30bcae9fc988a86ecfbbcec88c8))
+
 ## [3.157.0](https://github.com/IbbyLabs/XRDB/compare/v3.156.0...v3.157.0) (2026-12-12)
 
 
