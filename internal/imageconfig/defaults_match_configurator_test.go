@@ -93,8 +93,7 @@ func TestConfiguratorDefaultsMatchServerDefaults(t *testing.T) {
 	// says what it is not checking. Changing either one changes what existing
 	// previews render, which is why neither moved with size.
 	pending := map[string]string{
-		"ageRating": "whether the badge is drawn by default",
-		"ratings":   "the order, which is part of the render cache key",
+		"ratings": "the order: the configurator starts new configs on IMDb then TMDB, and a URL with no ratings keeps TMDB first so existing setups and their cache keys do not move",
 	}
 
 	shared := 0
