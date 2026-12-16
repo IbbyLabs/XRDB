@@ -464,7 +464,10 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .pk-find { position: relative; }
 .pk-empty { margin-top: var(--s4); }
 .pk-bar { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; margin: var(--s4) 0 var(--s3); }
-.pk-bar .seg { flex-wrap: wrap; }
+.pk-bar .seg { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.pk-bar .seg::-webkit-scrollbar { display: none; }
+.pk-bar .seg > button { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 480px) { .pk-bar .seg > button { padding-inline: 8px; font-size: .82rem; } }
 .pk-grid { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 .pk-grid.wide { grid-template-columns: repeat(2, 1fr); }
 @media (min-width: 760px) { .pk-grid { grid-template-columns: repeat(5, 1fr); } .pk-grid.wide { grid-template-columns: repeat(3, 1fr); } }
@@ -479,7 +482,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .pk-it .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 7px 6px; background: linear-gradient(transparent, rgb(0 0 0 / .85)); color: #fff; font-size: .72rem; line-height: 1.25; text-align: left; }
 .pk-it .src, .pk-it .auto { position: absolute; top: 6px; font-size: .66rem; font-weight: 700; padding: 2px 7px; border-radius: var(--r-pill); }
 .pk-it .src { left: 6px; background: rgb(0 0 0 / .65); color: #fff; }
-.pk-it .auto { right: 6px; background: rgb(255 255 255 / .88); color: #000; }
+.pk-it .auto { top: 30px; left: 6px; background: rgb(255 255 255 / .88); color: #000; }
 .pk-it .tick { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; animation: sheet-in var(--dur-fade) var(--ease-out); }
 .pk-it .tick svg { width: 14px; height: 14px; }
 .pk-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; padding: var(--s4) 0 var(--s1); margin-top: var(--s4); background: var(--surface); }
