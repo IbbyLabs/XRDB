@@ -229,6 +229,8 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 				// clears it. Without this an update that does not mention the
 				// preview would drop it, and every autosave is such an update.
 				Preview *profile.Preview `json:"preview"`
+				// Omitted keeps the stored picks; an empty list clears them.
+				ArtworkPicks *[]profile.ArtworkPick `json:"artworkPicks"`
 			}
 			if err := json.Unmarshal(body, &extra); err != nil {
 				http.Error(w, "invalid JSON", http.StatusBadRequest)
@@ -251,6 +253,9 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 			}
 			if extra.Preview == nil {
 				p.Preview = existing.Preview
+			}
+			if extra.ArtworkPicks == nil {
+				p.ArtworkPicks = existing.ArtworkPicks
 			}
 			// Credentials are only ever stored behind a password. An
 			// unprotected profile is readable by anyone holding its id, so
@@ -377,6 +382,56 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 		default:
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
+	})
+
+	// Picks change alone here, so an autosave of the config cannot race them.
+	mux.HandleFunc("/profile/{id}/artwork-picks", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		existing, err := store.Resolve(r.PathValue("id"))
+		if err != nil {
+			if errors.Is(err, profile.ErrNotFound) {
+				http.Error(w, "not found", http.StatusNotFound)
+				return
+			}
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+		if existing.PasswordHash != "" && !authorize(w, r, existing.ID, "profile password required") {
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		var body struct {
+			ArtworkPicks []profile.ArtworkPick `json:"artworkPicks"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, "invalid JSON", http.StatusBadRequest)
+			return
+		}
+		if err := store.SetArtworkPicks(existing.ID, body.ArtworkPicks); err != nil {
+			if errors.Is(err, profile.ErrInvalidProfile) {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			logger.ErrorContext(r.Context(), "Failed to save artwork picks",
+				"id", logging.RequestID(r.Context()), "profile_id", existing.ID, "error", err)
+			http.Error(w, "failed to save artwork picks", http.StatusInternalServerError)
+			return
+		}
+		updated, err := store.Get(existing.ID)
+		if err != nil {
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+		logger.InfoContext(r.Context(), "Saved a profile's artwork picks",
+			"id", logging.RequestID(r.Context()), "profile_id", existing.ID, "picks", len(updated.ArtworkPicks))
+		writeJSON(w, http.StatusOK, map[string]any{
+			"artworkPicks": updated.ArtworkPicks,
+			"versionToken": updated.VersionToken,
+			"previewToken": withPreviewToken(updated, signer).PreviewToken,
+		})
 	})
 
 	mux.HandleFunc("/profile/{id}/export", func(w http.ResponseWriter, r *http.Request) {

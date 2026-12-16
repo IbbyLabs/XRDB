@@ -6,6 +6,7 @@ import { MEDIA_TYPES, SIZE_OPTIONS } from '../configurator-types';
 import { EPISODE_ID_RE, type ConfiguratorState } from '../configurator-state';
 import { useMediaSearch } from '../media-search';
 import { FRAMES, SOURCE_ASPECT, shownShare } from '../nuvio-frame';
+import { ArtworkButton } from './artwork-picker';
 import { Icon } from './icons';
 
 const ASPECT_LABEL: Record<string, string> = { '2/3': '2:3', '16/9': '16:9', '4/1': '4:1' };
@@ -107,6 +108,7 @@ function TitleFinder({ s }: { s: ConfiguratorState }) {
       )}
       <div className="pv-title">
         <b data-field="preview:currentTitle" title={s.mediaId}>{s.mediaTitle || s.mediaId}</b>
+        <ArtworkButton s={s} />
         <button type="button" className="btn btn-tint" aria-pressed={isPinned} onClick={togglePin} data-field="action:pinTitle"
           aria-label={isPinned ? t('Unpin this title') : t('Pin this title')}>
           <Icon name="i-pin" />{isPinned ? t('Pinned') : t('Pin')}

@@ -208,6 +208,8 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 		// parameter is the profile's own id, never its alias, legacy uuid or a
 		// shared profile. Gates the watched-progress bar.
 		ownerProfileID := ""
+		// The profile whose artwork picks apply to this render.
+		var pickProfile *profile.Profile
 		if configParam != "default" {
 			if len(configParam) > 0 && configParam[0] == '{' {
 				// Inline JSON config — used by the live preview without a saved profile.
@@ -224,9 +226,12 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 					if pid, err := previewSigner.verify(pkt); err != nil {
 						logger.DebugContext(r.Context(), "Ignored an invalid or expired preview token",
 							"id", logging.RequestID(r.Context()))
-					} else if p, err := store.Get(pid); err == nil && len(p.ProviderKeys) > 0 {
-						r = r.WithContext(provider.WithKeys(r.Context(), p.ProviderKeys))
-						ownerKeyFP = provider.KeysFingerprint(p.ProviderKeys)
+					} else if p, err := store.Get(pid); err == nil {
+						pickProfile = p
+						if len(p.ProviderKeys) > 0 {
+							r = r.WithContext(provider.WithKeys(r.Context(), p.ProviderKeys))
+							ownerKeyFP = provider.KeysFingerprint(p.ProviderKeys)
+						}
 					}
 				}
 			} else if store != nil {
@@ -263,6 +268,7 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 					// resolve the one for this request's media type.
 					imgCfg = imageconfig.ParseSurface(p.Config, mediaType)
 					profileLoaded = true
+					pickProfile = p
 					// The owner's own provider credentials stand in for the
 					// server's for their renders. They ride on the context so
 					// the providers built at startup are reused as they are.
@@ -341,10 +347,16 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 		if ownerProfileID != "" && mediaType == "poster" && imgCfg.WatchedProgress {
 			watchedPct = watch.MoviePercent(r.Context(), ownerProfileID, id, reqContentType)
 		}
+		pick := pickProfile.PickFor(id, mediaType, reqContentType)
+		pickURL := ""
+		if pick != nil {
+			pickURL = pick.URL
+		}
 		cfgKeyInput := renderKeyInput(imgCfg, renderKeyParts{
 			id: id, configParam: configParam, profileLoaded: profileLoaded,
 			contentType: reqContentType, ownerKeyFP: ownerKeyFP, cacheBuster: queryValue(raw, "cb", ""),
 			watched: watchedKeyPart(ownerProfileID, watchedPct),
+			pick:    pickURL,
 		})
 		cacheKey := render.TypedCacheKey(mediaType, id, cfgKeyInput, uuid)
 		var pngBytes []byte
@@ -552,7 +564,9 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 					MediaID:     id,
 					Config:      imgCfg,
 					// Zero unless the owner asked for the bar on their own id.
-					WatchedPercent: watchedPct,
+					WatchedPercent:  watchedPct,
+					ArtworkURL:      pickURL,
+					ArtworkTextless: pick != nil && pick.Language == "",
 				})
 				if renderResult != nil {
 					pngBytes = renderResult.ImageBytes

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"xrdb_rewrite/internal/compose"
+	"xrdb_rewrite/internal/logging"
 	"xrdb_rewrite/internal/provider"
 )
 
@@ -129,6 +130,37 @@ func registerMediaRoutes(mux *http.ServeMux, pipeline *compose.Pipeline) {
 		upcoming[region] = upcomingEntry{results: results, at: time.Now()}
 		upcomingMu.Unlock()
 		writeJSON(w, http.StatusOK, results)
+	})
+
+	// Every poster, backdrop and logo the artwork sources hold for one title,
+	// for the configurator's artwork picker.
+	mux.HandleFunc("/api/artwork-choices", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if tmdbUnavailable(tmdbFor()) {
+			http.Error(w, "artwork choices require a TMDB key", http.StatusServiceUnavailable)
+			return
+		}
+		kind := r.URL.Query().Get("kind")
+		if kind != "" && kind != "movie" && kind != "series" {
+			http.Error(w, "kind must be movie or series", http.StatusBadRequest)
+			return
+		}
+		id := strings.TrimSpace(r.URL.Query().Get("id"))
+		if id == "" || len(id) > 64 {
+			http.Error(w, "id is required", http.StatusBadRequest)
+			return
+		}
+		art, err := pipeline.ArtworkChoices(r.Context(), kind, id)
+		if err != nil {
+			slog.WarnContext(r.Context(), "Could not list artwork choices for a title",
+				"id", logging.RequestID(r.Context()), "media_id", id, "kind", kind, "error", err)
+			http.Error(w, "artwork lookup failed", http.StatusBadGateway)
+			return
+		}
+		writeJSON(w, http.StatusOK, art)
 	})
 
 	mux.HandleFunc("/api/lookup", func(w http.ResponseWriter, r *http.Request) {

@@ -51,6 +51,8 @@ type Profile struct {
 	// Preview is the title the configurator opens this profile on. Nil when the
 	// owner has not picked one, which leaves the built-in default.
 	Preview *Preview `json:"preview,omitempty"`
+	// ArtworkPicks are images the owner chose for single titles.
+	ArtworkPicks []ArtworkPick `json:"artworkPicks,omitempty"`
 	// VersionToken changes whenever the profile is edited. Artwork URLs carry
 	// it so an edit produces a different URL: Stremio caches poster images for
 	// 24-48h client-side no matter what TTL the server sends, so changing the
@@ -149,6 +151,8 @@ func applySchema(db *sql.DB) error {
 	_, _ = db.Exec(`ALTER TABLE profiles ADD COLUMN preview TEXT NOT NULL DEFAULT ''`)
 	// The owner's Trakt link, sealed like the provider keys.
 	_, _ = db.Exec(`ALTER TABLE profiles ADD COLUMN trakt_auth TEXT NOT NULL DEFAULT ''`)
+	// The owner's chosen artwork per title, as a JSON array.
+	_, _ = db.Exec(`ALTER TABLE profiles ADD COLUMN artwork_picks TEXT NOT NULL DEFAULT ''`)
 	_, _ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_alias ON profiles(alias) WHERE alias != ''`)
 	// Index the uuid so migrated v2 config-string URLs (?config=<uuid>) resolve
 	// without a table scan, and make it unique so import stays idempotent even
@@ -232,10 +236,18 @@ func (s *Store) Save(p *Profile) error {
 	if err != nil {
 		return err
 	}
+	p.ArtworkPicks, err = ValidateArtworkPicks(p.ArtworkPicks)
+	if err != nil {
+		return err
+	}
+	picks, err := encodeArtworkPicks(p.ArtworkPicks)
+	if err != nil {
+		return err
+	}
 	_, err = s.db.Exec(
-		`INSERT INTO profiles (id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.ID, p.Name, p.Alias, p.Type, p.UUID, string(cfg), p.Version, p.CreatedAt, p.UpdatedAt, p.PasswordHash, sealedKeys, preview,
+		`INSERT INTO profiles (id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview, artwork_picks)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ID, p.Name, p.Alias, p.Type, p.UUID, string(cfg), p.Version, p.CreatedAt, p.UpdatedAt, p.PasswordHash, sealedKeys, preview, picks,
 	)
 	if err != nil {
 		if isAliasConflict(err) {
@@ -254,7 +266,7 @@ func (s *Store) Save(p *Profile) error {
 // Get retrieves a profile by ID. Returns ErrNotFound if it does not exist.
 func (s *Store) Get(id string) (*Profile, error) {
 	row := s.db.QueryRow(
-		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview
+		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview, artwork_picks
 		 FROM profiles WHERE id = ?`, id,
 	)
 	return s.scanProfile(row)
@@ -304,7 +316,7 @@ func (s *Store) Resolve(idOrAlias string) (*Profile, error) {
 	}
 	key := strings.ToLower(strings.TrimSpace(idOrAlias))
 	row := s.db.QueryRow(
-		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview
+		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview, artwork_picks
 		 FROM profiles WHERE alias = ? AND alias != ''`, key,
 	)
 	p, err = s.scanProfile(row)
@@ -318,7 +330,7 @@ func (s *Store) Resolve(idOrAlias string) (*Profile, error) {
 	// v2 uuids are case-sensitive config strings. Pick the oldest on the vanishing
 	// chance two profiles share a uuid, so resolution is deterministic.
 	row = s.db.QueryRow(
-		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview
+		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview, artwork_picks
 		 FROM profiles WHERE uuid = ? AND uuid != '' ORDER BY created_at, id LIMIT 1`, strings.TrimSpace(idOrAlias),
 	)
 	return s.scanProfile(row)
@@ -334,7 +346,7 @@ func (s *Store) GetByUUID(uuid string) (*Profile, error) {
 		return nil, ErrNotFound
 	}
 	row := s.db.QueryRow(
-		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview
+		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview, artwork_picks
 		 FROM profiles WHERE uuid = ? AND uuid != '' ORDER BY created_at, id LIMIT 1`, uuid,
 	)
 	return s.scanProfile(row)
@@ -421,10 +433,18 @@ func (s *Store) Update(p *Profile) error {
 	if err != nil {
 		return err
 	}
+	p.ArtworkPicks, err = ValidateArtworkPicks(p.ArtworkPicks)
+	if err != nil {
+		return err
+	}
+	picks, err := encodeArtworkPicks(p.ArtworkPicks)
+	if err != nil {
+		return err
+	}
 	res, err := s.db.Exec(
-		`UPDATE profiles SET name = ?, alias = ?, uuid = ?, config = ?, updated_at = ?, password_hash = ?, provider_keys = ?, preview = ?
+		`UPDATE profiles SET name = ?, alias = ?, uuid = ?, config = ?, updated_at = ?, password_hash = ?, provider_keys = ?, preview = ?, artwork_picks = ?
 		 WHERE id = ?`,
-		p.Name, p.Alias, p.UUID, string(cfg), now, p.PasswordHash, sealedKeys, preview, p.ID,
+		p.Name, p.Alias, p.UUID, string(cfg), now, p.PasswordHash, sealedKeys, preview, picks, p.ID,
 	)
 	if err != nil {
 		if isAliasConflict(err) {
@@ -464,7 +484,7 @@ type ExportEnvelope struct {
 // List returns all profiles ordered by created_at ascending.
 func (s *Store) List() ([]*Profile, error) {
 	rows, err := s.db.Query(
-		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview
+		`SELECT id, name, alias, type, uuid, config, version, created_at, updated_at, password_hash, provider_keys, preview, artwork_picks
 		 FROM profiles ORDER BY created_at ASC`,
 	)
 	if err != nil {
@@ -474,8 +494,8 @@ func (s *Store) List() ([]*Profile, error) {
 	var out []*Profile
 	for rows.Next() {
 		var p Profile
-		var cfgStr, keysStr, previewStr string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Alias, &p.Type, &p.UUID, &cfgStr, &p.Version, &p.CreatedAt, &p.UpdatedAt, &p.PasswordHash, &keysStr, &previewStr); err != nil {
+		var cfgStr, keysStr, previewStr, picksStr string
+		if err := rows.Scan(&p.ID, &p.Name, &p.Alias, &p.Type, &p.UUID, &cfgStr, &p.Version, &p.CreatedAt, &p.UpdatedAt, &p.PasswordHash, &keysStr, &previewStr, &picksStr); err != nil {
 			return nil, fmt.Errorf("scan profile: %w", err)
 		}
 		p.Config = json.RawMessage(cfgStr)
@@ -483,6 +503,7 @@ func (s *Store) List() ([]*Profile, error) {
 		p.ProviderKeys = s.decodeProviderKeys(keysStr)
 		p.KeysSet = configuredKeyNames(p.ProviderKeys)
 		p.Preview = decodePreview(previewStr)
+		p.ArtworkPicks = decodeArtworkPicks(picksStr)
 		p.VersionToken = versionToken(p.ID, p.UpdatedAt)
 		out = append(out, &p)
 	}
@@ -491,8 +512,8 @@ func (s *Store) List() ([]*Profile, error) {
 
 func (s *Store) scanProfile(row *sql.Row) (*Profile, error) {
 	var p Profile
-	var cfgStr, keysStr, previewStr string
-	err := row.Scan(&p.ID, &p.Name, &p.Alias, &p.Type, &p.UUID, &cfgStr, &p.Version, &p.CreatedAt, &p.UpdatedAt, &p.PasswordHash, &keysStr, &previewStr)
+	var cfgStr, keysStr, previewStr, picksStr string
+	err := row.Scan(&p.ID, &p.Name, &p.Alias, &p.Type, &p.UUID, &cfgStr, &p.Version, &p.CreatedAt, &p.UpdatedAt, &p.PasswordHash, &keysStr, &previewStr, &picksStr)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -504,6 +525,7 @@ func (s *Store) scanProfile(row *sql.Row) (*Profile, error) {
 	p.ProviderKeys = s.decodeProviderKeys(keysStr)
 	p.KeysSet = configuredKeyNames(p.ProviderKeys)
 	p.Preview = decodePreview(previewStr)
+	p.ArtworkPicks = decodeArtworkPicks(picksStr)
 	p.VersionToken = versionToken(p.ID, p.UpdatedAt)
 	return &p, nil
 }

@@ -14,6 +14,7 @@ import { Icon } from './icons';
 import { KEY_SECTIONS } from './option-map';
 import { Preview } from './preview';
 import { SectionSkeleton } from './section-skeleton';
+import { ArtworkPicksProvider } from './artwork-picker';
 import { ArtworkSection } from './section-artwork';
 import { BadgesSection } from './section-badges';
 import { InstallSection } from './section-install';
@@ -257,7 +258,7 @@ export function ConfiguratorV4() {
   if (!routed || !s.hydrated) body = <SectionSkeleton />;
   else if (route === 'sections') body = <SectionList current="sections" goTo={goTo} />;
   else if (section.id === 'start') body = <StartSection s={s} />;
-  else if (section.id === 'artwork') body = <ArtworkSection mediaType={s.mediaType} />;
+  else if (section.id === 'artwork') body = <ArtworkSection mediaType={s.mediaType} goToProfile={() => goTo('profile')} />;
   else if (section.id === 'badges') body = <BadgesSection features={features} />;
   else if (section.id === 'ratings') body = <RatingsSection s={s} />;
   else if (section.id === 'scores') body = <ScoresSection />;
@@ -272,6 +273,7 @@ export function ConfiguratorV4() {
   return (
     <DirtyContext.Provider value={dirty}>
       <EditContext.Provider value={editCtx}>
+        <ArtworkPicksProvider s={s} locked={pr.locked}>
         <div className="cfg">
           <SectionNav current={section.id} goTo={goTo} />
           <div className="cfg-main">
@@ -367,6 +369,7 @@ export function ConfiguratorV4() {
             </div>
           </>
         )}
+        </ArtworkPicksProvider>
       </EditContext.Provider>
     </DirtyContext.Provider>
   );

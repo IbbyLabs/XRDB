@@ -9,6 +9,7 @@ import {
 import {
   Card, F, Fine, NumInput, OnOff, OnOffField, Range, SelectCtl, SetRow, Choice, Well, useEdit, type Option,
 } from './controls';
+import { ChosenArtworkCard } from './artwork-picker';
 
 /** v3's sources plus Kitsu and MediUX, which the renderer accepts and v3 never offered. */
 const SOURCES: readonly (Option & { desc?: string })[] = [
@@ -38,7 +39,7 @@ function langLabel(code: string, t: (s: string) => string): string {
   return known && region ? `${t(known.label)} (${region.toUpperCase()})` : code.toUpperCase();
 }
 
-export function ArtworkSection({ mediaType }: { mediaType: MediaType }) {
+export function ArtworkSection({ mediaType, goToProfile }: { mediaType: MediaType; goToProfile: () => void }) {
   const t = useT();
   const { config, update } = useEdit();
   const sourceDesc = SOURCES.find(o => o.id === config.artworkSource)?.desc;
@@ -88,6 +89,8 @@ export function ArtworkSection({ mediaType }: { mediaType: MediaType }) {
           </F>
         </Fine>
       </Card>
+
+      <ChosenArtworkCard goToProfile={goToProfile} />
 
       <Card title={t('Language and Text')} desc={t('Which artwork is picked for each title')}>
         <SetRow label={t('Language')} hint={langHint}>
