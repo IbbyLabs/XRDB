@@ -233,7 +233,11 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
   const automatic = useAutomatic(s, art ? (art.imdbId || `tmdb:${art.kind}:${art.tmdbId}`) : '', surface);
   const existing = art ? picks.find(p => samePick(p, { kind: art.kind, tmdbId: art.tmdbId, surface })) : undefined;
   const onSurface = useMemo(() => (art?.choices ?? []).filter(c => c.surface === surface), [art, surface]);
-  const shown = source === 'all' ? onSurface : onSurface.filter(c => c.source === source);
+  const autoFile = automatic ? fileOf(automatic) : '';
+  const bySource = source === 'all' ? onSurface : onSurface.filter(c => c.source === source);
+  const shown = autoFile
+    ? [...bySource.filter(c => fileOf(c.url) === autoFile), ...bySource.filter(c => fileOf(c.url) !== autoFile)]
+    : bySource;
   const current = selected || existing?.url || '';
   const chosen = onSurface.find(c => c.url === current);
   const surfaceDef = SURFACES.find(x => x.id === surface) ?? SURFACES[0];

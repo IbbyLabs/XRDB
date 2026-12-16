@@ -479,7 +479,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .pk-it.sel { outline-color: var(--accent); }
 .pk-it img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
 .pk-grid.wide .pk-it img { aspect-ratio: 16 / 9; object-fit: contain; background: repeating-conic-gradient(var(--hair) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
-.pk-it .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 7px 6px; background: linear-gradient(transparent, rgb(0 0 0 / .85)); color: #fff; font-size: .72rem; line-height: 1.25; text-align: left; }
+.pk-it .cap { display: block; padding: 5px 7px 6px; background: var(--surface); color: var(--ink-2); font-size: .72rem; line-height: 1.25; text-align: left; }
 .pk-it .src, .pk-it .auto { position: absolute; top: 6px; font-size: .66rem; font-weight: 700; padding: 2px 7px; border-radius: var(--r-pill); }
 .pk-it .src { left: 6px; background: rgb(0 0 0 / .65); color: #fff; }
 .pk-it .auto { top: 30px; left: 6px; background: rgb(255 255 255 / .88); color: #000; }
