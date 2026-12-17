@@ -69,8 +69,8 @@ export function UserKeysClient() {
   };
 
   return (
-    <div className="page-inner">
-      <div className="admin-header">
+    <div className="pg">
+      <div className="pg-head">
         <div>
           <h1 className="page-title">{t('Your API keys')}</h1>
           <p className="page-sub">
@@ -80,7 +80,7 @@ export function UserKeysClient() {
       </div>
 
       {notice && (
-        <div className={`notice ${notice.kind === 'ok' ? 'notice-success' : 'notice-error'}`} role="alert">
+        <div className={`notice ${notice.kind === 'ok' ? 'ok' : 'down'}`} role="alert">
           {notice.kind === 'ok' ? <Check size={16} aria-hidden /> : <AlertCircle size={16} aria-hidden />}
           <span>{notice.text}</span>
         </div>
@@ -116,7 +116,7 @@ export function UserKeysClient() {
                 autoComplete="off"
               />
             </div>
-            <button className="btn btn-primary" onClick={() => void load()} disabled={busy || !idInput.trim()}>
+            <button className="btn btn-ink" onClick={() => void load()} disabled={busy || !idInput.trim()}>
               <FolderOpen size={13} aria-hidden />
               {busy ? t('Loading…') : t('Load profile')}
             </button>
@@ -136,14 +136,14 @@ export function UserKeysClient() {
           {INTEGRATIONS.map(provider => {
             const isSet = loaded.keysSet.includes(provider.id);
             return (
-              <div className="panel" key={provider.id} style={{ marginTop: 'var(--sp-3)' }}>
+              <div className="panel" key={provider.id} style={{ marginTop: 'var(--s3)' }}>
                 <div className="panel-body cfg-fields">
                   <div className="field">
                     <label className="label" htmlFor={`${uid}-${provider.id}`}>
                       <span style={{ color: provider.accent }}>●</span> {provider.name}
-                      {isSet && <span className="hint" style={{ marginLeft: 'var(--sp-2)' }}>{t('saved')}</span>}
+                      {isSet && <span className="hint" style={{ marginLeft: 'var(--s2)' }}>{t('saved')}</span>}
                     </label>
-                    <span className="hint" style={{ marginTop: 0, marginBottom: 'var(--sp-2)' }}>
+                    <span className="hint" style={{ marginTop: 0, marginBottom: 'var(--s2)' }}>
                       {t(provider.description)}{' '}
                       <a href={provider.docsUrl} target="_blank" rel="noreferrer">{t('Where to get one')}</a>
                     </span>
@@ -163,12 +163,12 @@ export function UserKeysClient() {
             );
           })}
 
-          <div className="cfg-actions" style={{ marginTop: 'var(--sp-4)' }}>
-            <button className="btn btn-primary" onClick={() => void save()} disabled={busy || Object.keys(keys).length === 0}>
+          <div className="cfg-actions" style={{ marginTop: 'var(--s4)' }}>
+            <button className="btn btn-ink" onClick={() => void save()} disabled={busy || Object.keys(keys).length === 0}>
               <Save size={13} aria-hidden />
               {busy ? t('Saving…') : t('Save keys')}
             </button>
-            <button className="btn btn-ghost" onClick={() => { setLoaded(null); setKeys({}); setNotice(null); }} disabled={busy}>
+            <button className="btn btn-tint" onClick={() => { setLoaded(null); setKeys({}); setNotice(null); }} disabled={busy}>
               <KeyRound size={13} aria-hidden />
               {t('Close')}
             </button>

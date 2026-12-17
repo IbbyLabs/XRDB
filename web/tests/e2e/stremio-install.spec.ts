@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
 // harness does not run; it is covered by the Go tests over the /stremio/c/
 // routes in internal/server/stremio_test.go.
 test('the Stremio install section is hidden until a profile is saved', async ({ page }) => {
-  await page.goto('/configurator');
+  await page.goto('/configurator-classic');
   await page.getByRole('tab', { name: /install/i }).click();
 
   await expect(page.getByText(/save a profile first/i)).toBeVisible();

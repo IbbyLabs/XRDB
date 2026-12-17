@@ -9,7 +9,7 @@ import { useIsCanonicalHost } from './public-instance-card';
 import { useT } from '@/lib/i18n';
 import { msg } from '@/lib/i18n-msg';
 
-const PUBLIC_INSTANCES = [
+export const PUBLIC_INSTANCES = [
   { label: 'ElfHosted', url: 'https://aiometadata.elfhosted.com' },
   { label: 'Midnight',  url: 'https://aiometadatafortheweebs.midnightignite.me' },
   { label: 'Kuu',       url: 'https://aiometadata.stremio.ru' },
@@ -21,7 +21,7 @@ const PUBLIC_INSTANCES = [
   { label: 'Wizaardd',  url: 'https://aiometadata.forthewizards.uk' },
 ];
 
-function normaliseOrigin(raw: string): string {
+export function normaliseOrigin(raw: string): string {
   try {
     return new URL(raw.trim()).origin;
   } catch {
@@ -29,7 +29,7 @@ function normaliseOrigin(raw: string): string {
   }
 }
 
-function isValidUrl(raw: string): boolean {
+export function isValidUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
     return u.protocol === 'http:' || u.protocol === 'https:';

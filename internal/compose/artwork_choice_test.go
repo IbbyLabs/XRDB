@@ -226,3 +226,39 @@ func TestTheReportedArtworkURLNamesTheFileActuallyDrawn(t *testing.T) {
 		t.Errorf("reported artwork URL = %q, want the preferred %q", url2, origURL)
 	}
 }
+
+// FR-250. An owner's chosen image replaces the source's own pick.
+func TestAChosenImageReplacesTheSelectedArtwork(t *testing.T) {
+	const chosen = "https://image.tmdb.org/t/p/original/chosen.jpg"
+	const fetched = "https://image.tmdb.org/t/p/w780/chosen.jpg"
+	p, f, req := posterPipeline(t, makeTestPNG(550, 780, color.NRGBA{G: 255, A: 255}), nil)
+	f.files[fetched] = makeTestPNG(500, 750, color.NRGBA{B: 255, A: 255})
+	req.ArtworkURL = chosen
+	req.ArtworkTextless = true
+	_, meta, _, _, url, err := p.fetchSourceImageAndMeta(context.Background(), req)
+	if err != nil {
+		t.Fatalf("fetchSourceImageAndMeta: %v", err)
+	}
+	if url != fetched {
+		t.Errorf("drew %q, want the chosen image at the render's size %q", url, fetched)
+	}
+	if !meta.PosterTextless {
+		t.Error("the chosen poster's textless flag was not carried")
+	}
+	if f.askedFor(origURL) != 0 {
+		t.Error("the source's own poster was fetched as well")
+	}
+}
+
+// A chosen image that cannot be fetched leaves the usual pick in place.
+func TestAnUnreachableChosenImageFallsBackToTheUsualPick(t *testing.T) {
+	p, _, req := posterPipeline(t, makeTestPNG(550, 780, color.NRGBA{G: 255, A: 255}), nil)
+	req.ArtworkURL = "https://image.tmdb.org/t/p/original/gone.jpg"
+	_, _, _, _, url, err := p.fetchSourceImageAndMeta(context.Background(), req)
+	if err != nil {
+		t.Fatalf("fetchSourceImageAndMeta: %v", err)
+	}
+	if url != origURL {
+		t.Errorf("drew %q, want the source's own %q", url, origURL)
+	}
+}

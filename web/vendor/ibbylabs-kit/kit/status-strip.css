@@ -1,0 +1,50 @@
+/* IbbyLabs kit 1.4.2: status strip. Needs tokens.css. Pairs with status-strip.js. */
+
+.status-strip { position: relative; min-width: 0; max-width: 100%; }
+
+/* Callout row: the range summary at rest, the selected bucket while scrubbing. */
+.status-strip-callout {
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2);
+  max-width: 100%; min-height: 40px; margin-bottom: var(--s2); padding: 6px 0;
+  font-size: var(--t-footnote); color: var(--ink-3); font-variant-numeric: tabular-nums;
+  transform: translateX(var(--x, 0));
+}
+.status-strip.has-selection .status-strip-callout {
+  padding: 6px var(--s3); border-radius: var(--r-tag);
+  background: var(--glass-solid); border: 1px solid var(--hair); color: var(--ink-2);
+}
+.status-strip-callout-time { color: var(--ink); font-weight: 600; }
+.status-strip-callout-state:empty, .status-strip-callout-meta:empty { display: none; }
+.status-strip-callout-state[data-state="UP"] { color: var(--up-text); }
+.status-strip-callout-state[data-state="DOWN"] { color: var(--down-text); }
+.status-strip-callout-state[data-state="DEGRADED"],
+.status-strip-callout-state[data-state="RECOVERING"] { color: var(--warn-text); }
+
+/* Track: a fixed number of columns that always fit the width. Set --bar-h for the bar height; the touch track stays at least 44px tall. */
+.status-strip-track {
+  --bar-h: 36px;
+  display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: var(--gap, 2px);
+  box-sizing: border-box; height: max(44px, var(--bar-h)); padding-block: calc((max(44px, var(--bar-h)) - var(--bar-h)) / 2);
+  min-width: 0; overflow: hidden; cursor: pointer;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.status-strip-track:focus-visible { outline: var(--focus-width) solid var(--focus-color); outline-offset: var(--focus-offset); border-radius: var(--r-tag); }
+
+.status-strip-bar {
+  display: block; min-width: 0; height: 100%; border-radius: 2px;
+  background: color-mix(in oklab, var(--up) 58%, transparent);
+  transition: opacity var(--dur-fade) var(--ease-out);
+}
+.status-strip-bar[data-state="DOWN"] { background: var(--down); }
+.status-strip-bar[data-state="DEGRADED"],
+.status-strip-bar[data-state="RECOVERING"] { background: repeating-linear-gradient(135deg, var(--warn) 0 3px, color-mix(in oklab, var(--warn) 45%, transparent) 3px 6px); }
+.status-strip-bar[data-state="MAINTENANCE"] { background: var(--ink-3); }
+.status-strip-bar[data-state="UNKNOWN"] { background: var(--hair-strong); }
+
+/* Scrubbing dims everything but the selected bucket. */
+.status-strip.has-selection .status-strip-bar { opacity: .38; }
+.status-strip.has-selection .status-strip-bar.is-selected { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .status-strip-bar { transition: none; }
+}

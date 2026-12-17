@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Bricolage_Grotesque, Jost } from 'next/font/google';
-import './styles/globals.css';
+import '../styles/globals.css';
 import { NavBar } from '@/components/nav-bar';
 import { SiteFooter } from '@/components/site-footer';
 import { SkipLink } from '@/components/skip-link';

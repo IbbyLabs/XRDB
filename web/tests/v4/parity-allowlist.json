@@ -1,0 +1,23 @@
+{
+  "_about": "pending: v3 options with no v4 control yet; must stay empty. apiOnly: request-level inputs an app or URL sets, documented under Install, Set by Apps (each carries data-api with its id) rather than given a control. tests/e2e/v4-parity.spec.ts enforces both.",
+  "pending": {},
+  "apiOnly": {
+    "api:lang": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:tmdbKey": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:cb": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:v2.imageText": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:v2.ratingStyle": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:v2.posterRatings": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:v2.posterRatingsLayout": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:inlineConfig": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:pkt": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:uuid": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:v": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:wp": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:rpdbRoute": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:rpdbIsValid": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:legacyMediaId": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:legacyThumbnailPath": "Set by an app or a URL; listed under Install, Set by Apps.",
+    "api:profileName": "Set by an app or a URL; listed under Install, Set by Apps."
+  }
+}

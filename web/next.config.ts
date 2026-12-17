@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // The site and the v4 configurator have separate root layouts, which leaves
+  // no shared layout for app/not-found to render in.
+  experimental: {
+    globalNotFound: true,
+  },
 };
 
 export default nextConfig;

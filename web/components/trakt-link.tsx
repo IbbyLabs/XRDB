@@ -18,7 +18,7 @@ interface TraktLinkProps {
   password?: string;
 }
 
-function TraktNotice() {
+export function TraktNotice() {
   const t = useT();
   return (
     <p className="hint" style={{ marginTop: 0 }}>
@@ -33,7 +33,8 @@ type Phase =
   | { kind: 'ready'; status: TraktStatus }
   | { kind: 'linking'; start: TraktLinkStart };
 
-export function TraktLink({ profileId, hasPassword, password }: TraktLinkProps) {
+/** The Trakt device link for a profile, shared by the classic and v4 configurators. */
+export function useTraktLink({ profileId, hasPassword, password }: TraktLinkProps) {
   const t = useT();
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [error, setError] = useState('');
@@ -54,35 +55,25 @@ export function TraktLink({ profileId, hasPassword, password }: TraktLinkProps) 
     return () => { live = false; stopPolling(); };
   }, [profileId, hasPassword, password, stopPolling]);
 
-  if (!profileId || !hasPassword) {
-    return (
-      <div className="cfg-fields">
-        <p className="hint" style={{ marginTop: 0 }}>
-          {t('Save this config to a profile with a password, then link Trakt here.')}
-        </p>
-        <TraktNotice />
-      </div>
-    );
-  }
-
+  const id = profileId ?? '';
   const poll = (start: TraktLinkStart, deadline: number) => {
     pollTimer.current = setTimeout(async () => {
       if (Date.now() > deadline) {
         setError(t('The code expired before it was approved. Link Trakt again to get a new one.'));
-        setPhase({ kind: 'ready', status: await traktStatus(profileId, password).catch(() => ({ available: true, linked: false, pending: false, needsRelink: false })) });
+        setPhase({ kind: 'ready', status: await traktStatus(id, password).catch(() => ({ available: true, linked: false, pending: false, needsRelink: false })) });
         return;
       }
       try {
-        const state = await traktPollLink(profileId, password);
+        const state = await traktPollLink(id, password);
         if (state === 'linked') {
-          setPhase({ kind: 'ready', status: await traktStatus(profileId, password) });
+          setPhase({ kind: 'ready', status: await traktStatus(id, password) });
           return;
         }
         if (state === 'expired' || state === 'denied' || state === 'none') {
           setError(state === 'denied'
             ? t('Trakt says the link was declined.')
             : t('The code expired before it was approved. Link Trakt again to get a new one.'));
-          setPhase({ kind: 'ready', status: await traktStatus(profileId, password) });
+          setPhase({ kind: 'ready', status: await traktStatus(id, password) });
           return;
         }
         poll(start, deadline);
@@ -97,7 +88,7 @@ export function TraktLink({ profileId, hasPassword, password }: TraktLinkProps) 
     setBusy(true);
     setError('');
     try {
-      const start = await traktStartLink(profileId, password);
+      const start = await traktStartLink(id, password);
       setPhase({ kind: 'linking', start });
       poll(start, Date.now() + start.expiresIn * 1000);
     } catch (e) {
@@ -111,7 +102,7 @@ export function TraktLink({ profileId, hasPassword, password }: TraktLinkProps) 
     setBusy(true);
     setError('');
     try {
-      setPhase({ kind: 'ready', status: await traktUnlink(profileId, password) });
+      setPhase({ kind: 'ready', status: await traktUnlink(id, password) });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -121,10 +112,27 @@ export function TraktLink({ profileId, hasPassword, password }: TraktLinkProps) 
 
   const cancel = () => {
     stopPolling();
-    void traktStatus(profileId, password)
+    void traktStatus(id, password)
       .then(status => setPhase({ kind: 'ready', status }))
       .catch(e => setError((e as Error).message));
   };
+
+  return { ready: Boolean(profileId && hasPassword), phase, error, busy, link, unlink, cancel };
+}
+
+export function TraktLink(props: TraktLinkProps) {
+  const t = useT();
+  const { ready, phase, error, busy, link, unlink, cancel } = useTraktLink(props);
+  if (!ready) {
+    return (
+      <div className="cfg-fields">
+        <p className="hint" style={{ marginTop: 0 }}>
+          {t('Save this config to a profile with a password, then link Trakt here.')}
+        </p>
+        <TraktNotice />
+      </div>
+    );
+  }
 
   return (
     <div className="cfg-fields" aria-live="polite">

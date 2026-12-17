@@ -10,7 +10,7 @@ import { test, expect, type Page } from '@playwright/test';
  * mount, so its arrival is a real signal rather than an arbitrary sleep.
  */
 async function gotoConfigurator(page: Page) {
-  await page.goto('/configurator');
+  await page.goto('/configurator-classic');
   await expect(page.locator('.preview-actions')).toBeVisible();
 }
 

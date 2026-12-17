@@ -24,6 +24,8 @@ type renderKeyParts struct {
 	// render carrying one never shares an entry with the same config's
 	// bar-free render.
 	watched string
+	// pick is the URL of artwork the owner chose for this title.
+	pick string
 }
 
 // renderKeyInput is the config part of a render's cache key. The render handler
@@ -48,6 +50,10 @@ func renderKeyInput(imgCfg imageconfig.Config, k renderKeyParts) string {
 	}
 	if k.watched != "" {
 		in += ":wp=" + k.watched
+	}
+	if k.pick != "" {
+		hp := sha256.Sum256([]byte(k.pick))
+		in += ":ap=" + hex.EncodeToString(hp[:8])
 	}
 	if k.cacheBuster != "" {
 		hcb := sha256.Sum256([]byte(k.cacheBuster))

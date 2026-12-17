@@ -6,7 +6,7 @@ import { useT } from '@/lib/i18n';
 import { msg } from '@/lib/i18n-msg';
 import type { TFunction } from '@/lib/i18n';
 
-type Frame = {
+export type Frame = {
   id: string;
   label: string;
   aspect: number;
@@ -14,7 +14,7 @@ type Frame = {
 };
 
 // Card aspects from NuvioMobile, NuvioDesktop and NuvioTV; every row centre-crops.
-const FRAMES: Frame[] = [
+export const FRAMES: Frame[] = [
   { id: 'phone-episode-list', label: msg('Phone · Episode List (square)'), aspect: 1, surfaces: ['thumbnail'] },
   { id: 'phone-episode', label: msg('Phone · Episode Row'), aspect: 296 / 184, surfaces: ['thumbnail'] },
   { id: 'tv-episode', label: msg('Android TV · Episode Row'), aspect: 280 / 179, surfaces: ['thumbnail'] },
@@ -25,7 +25,7 @@ const FRAMES: Frame[] = [
   { id: 'tv-catalog', label: msg('Android TV · Catalog Row'), aspect: 126 / 189, surfaces: ['poster'] },
 ];
 
-const SOURCE_ASPECT: Partial<Record<MediaType, number>> = { poster: 2 / 3, backdrop: 16 / 9, thumbnail: 16 / 9 };
+export const SOURCE_ASPECT: Partial<Record<MediaType, number>> = { poster: 2 / 3, backdrop: 16 / 9, thumbnail: 16 / 9 };
 
 export function shownShare(t: TFunction, source: number, card: number): string {
   const wider = card > source;

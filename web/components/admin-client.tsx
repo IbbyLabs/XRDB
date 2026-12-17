@@ -56,7 +56,7 @@ function MetricsPanel({ data }: { data: MetricsSnapshot }) {
       </div>
 
       {data.totalRequests === 0 && (
-        <p className="page-sub" style={{ margin: 'var(--sp-3) 0 0' }}>
+        <p className="page-sub" style={{ margin: 'var(--s3) 0 0' }}>
           {t('No requests recorded yet — status codes and top routes will appear here once your library starts requesting artwork.')}
         </p>
       )}
@@ -65,7 +65,7 @@ function MetricsPanel({ data }: { data: MetricsSnapshot }) {
         <div className="admin-section">
           <h2 className="admin-section-title">{t('Status codes')}</h2>
           <div className="panel panel-table">
-            <table className="table">
+            <table className="data">
               <thead><tr><th scope="col">{t('Status')}</th><th scope="col">{t('Requests')}</th></tr></thead>
               <tbody>
                 {statusEntries.map(([code, count]) => (
@@ -84,7 +84,7 @@ function MetricsPanel({ data }: { data: MetricsSnapshot }) {
         <div className="admin-section">
           <h2 className="admin-section-title">{t('Top routes')}</h2>
           <div className="panel panel-table">
-            <table className="table">
+            <table className="data">
               <thead><tr><th scope="col">{t('Route')}</th><th scope="col">{t('Requests')}</th></tr></thead>
               <tbody>
                 {topRoutes.map(([route, count]) => (
@@ -105,7 +105,7 @@ function MetricsPanel({ data }: { data: MetricsSnapshot }) {
 function CachePanel({ data }: { data: CacheStats }) {
   const t = useT();
   if (data.status) {
-    return <div className="notice notice-info" role="status">{data.status}</div>;
+    return <div className="notice info" role="status">{data.status}</div>;
   }
   return (
     <div className="admin-section">
@@ -117,10 +117,10 @@ function CachePanel({ data }: { data: CacheStats }) {
       <div className="panel">
         <div className="panel-body">
           <span className="label">{t('Cache directory')}</span>
-          <span className="mono" style={{ display: 'inline-block', marginTop: 'var(--sp-1)', wordBreak: 'break-all' }}>{data.dir}</span>
+          <span className="mono" style={{ display: 'inline-block', marginTop: 'var(--s1)', wordBreak: 'break-all' }}>{data.dir}</span>
         </div>
       </div>
-      <p className="page-sub" style={{ margin: 'var(--sp-2) 0 0' }}>
+      <p className="page-sub" style={{ margin: 'var(--s2) 0 0' }}>
         {t('These are read-only diagnostics. Per-provider cache lifetimes (TTLs) are configured under the')} <strong>{t('Runtime')}</strong> {t('tab.')}
       </p>
     </div>
@@ -176,10 +176,10 @@ function LogLevelPanel() {
 
   if (!state) {
     return error
-      ? <div className="notice notice-error" role="alert"><AlertCircle size={14} aria-hidden />
+      ? <div className="notice down" role="alert"><AlertCircle size={14} aria-hidden />
           <span style={{ flex: 1 }}>{error}</span>
-          <button className="btn btn-ghost btn-sm" onClick={() => void load()}>{t('Try again')}</button></div>
-      : <div className="skeleton" style={{ height: '9rem' }} aria-label={t('Loading log level')} aria-busy="true" />;
+          <button className="btn btn-tint" onClick={() => void load()}>{t('Try again')}</button></div>
+      : <div className="sk-block" style={{ height: '9rem' }} aria-label={t('Loading log level')} aria-busy="true" />;
   }
 
   return (
@@ -190,7 +190,7 @@ function LogLevelPanel() {
 
       <div className="field">
         <span className="label" id="log-level-label">{t('Level')}</span>
-        <div role="group" aria-labelledby="log-level-label" className="tabs" style={{ marginTop: 'var(--sp-1)' }}>
+        <div role="group" aria-labelledby="log-level-label" className="tabs" style={{ marginTop: 'var(--s1)' }}>
           {state.levels.map(level => (
             <button
               key={level}
@@ -205,7 +205,7 @@ function LogLevelPanel() {
             </button>
           ))}
         </div>
-        <p className="page-sub" style={{ margin: 'var(--sp-2) 0 0' }}>
+        <p className="page-sub" style={{ margin: 'var(--s2) 0 0' }}>
           {LEVEL_HINTS[state.level] ? t(LEVEL_HINTS[state.level]) : undefined}
         </p>
       </div>
@@ -213,16 +213,16 @@ function LogLevelPanel() {
       <div className="panel">
         <div className="panel-body">
           <span className="label">{t('Source')}</span>
-          <p style={{ margin: 'var(--sp-1) 0 0' }}>
+          <p style={{ margin: 'var(--s1) 0 0' }}>
             {SOURCE_HINTS[state.source] ? t(SOURCE_HINTS[state.source]) : state.source}
           </p>
           {state.env && (
-            <p className="page-sub" style={{ margin: 'var(--sp-2) 0 0' }}>
+            <p className="page-sub" style={{ margin: 'var(--s2) 0 0' }}>
               {t('XRDB_LOG_LEVEL is')} <span className="mono">{state.env}</span>
             </p>
           )}
           {!state.persisted && (
-            <p className="page-sub" style={{ margin: 'var(--sp-2) 0 0' }}>
+            <p className="page-sub" style={{ margin: 'var(--s2) 0 0' }}>
               {t('The settings store is unavailable, so a change here lasts only until the next restart.')}
             </p>
           )}
@@ -230,13 +230,13 @@ function LogLevelPanel() {
       </div>
 
       {error && (
-        <div className="notice notice-error" role="alert">
+        <div className="notice down" role="alert">
           <AlertCircle size={14} aria-hidden />
           <span>{error}</span>
         </div>
       )}
       {ok && (
-        <div className="notice notice-success" role="status">
+        <div className="notice ok" role="status">
           <Check size={14} aria-hidden />
           <span>{ok}</span>
         </div>
@@ -244,7 +244,7 @@ function LogLevelPanel() {
 
       {state.source === 'stored' && (
         <div>
-          <button className="btn btn-ghost" onClick={() => void revert()} disabled={busy !== null}>
+          <button className="btn btn-tint" onClick={() => void revert()} disabled={busy !== null}>
             {busy === 'revert' ? t('Reverting…') : t('Revert to environment')}
           </button>
         </div>
@@ -326,10 +326,10 @@ function RuntimePanel() {
 
   if (!mem || !ttls) {
     return error
-      ? <div className="notice notice-error" role="alert"><AlertCircle size={14} aria-hidden />
+      ? <div className="notice down" role="alert"><AlertCircle size={14} aria-hidden />
           <span style={{ flex: 1 }}>{error}</span>
-          <button className="btn btn-ghost btn-sm" onClick={() => void load()}>{t('Try again')}</button></div>
-      : <div className="skeleton" style={{ height: '12rem' }} aria-label={t('Loading runtime settings')} aria-busy="true" />;
+          <button className="btn btn-tint" onClick={() => void load()}>{t('Try again')}</button></div>
+      : <div className="sk-block" style={{ height: '12rem' }} aria-label={t('Loading runtime settings')} aria-busy="true" />;
   }
 
   return (
@@ -339,19 +339,19 @@ function RuntimePanel() {
       </p>
 
       {error && (
-        <div className="notice notice-error" role="alert">
+        <div className="notice down" role="alert">
           <AlertCircle size={14} aria-hidden /><span>{error}</span>
         </div>
       )}
       {ok && (
-        <div className="notice notice-success" role="status">
+        <div className="notice ok" role="status">
           <Check size={14} aria-hidden /><span>{ok}</span>
         </div>
       )}
 
       <div className="field">
         <label className="label" htmlFor="mem-limit">{t('Memory limit (MiB)')}</label>
-        <div style={{ display: 'flex', gap: 'var(--sp-2)', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 'var(--s2)', alignItems: 'center', flexWrap: 'wrap' }}>
           <input
             id="mem-limit"
             className="input"
@@ -361,11 +361,11 @@ function RuntimePanel() {
             value={memDraft}
             onChange={e => { setMemDraft(e.target.value); setError(null); setConfirmLowMem(false); }}
           />
-          <button className="btn btn-primary" onClick={() => void applyMem()} disabled={busy !== null}>
+          <button className="btn btn-ink" onClick={() => void applyMem()} disabled={busy !== null}>
             {busy === 'mem' ? t('Applying…') : t('Apply')}
           </button>
           {mem.source === 'stored' && (
-            <button className="btn btn-ghost" onClick={() => void revertMem()} disabled={busy !== null}>
+            <button className="btn btn-tint" onClick={() => void revertMem()} disabled={busy !== null}>
               {t('Revert')}
             </button>
           )}
@@ -373,18 +373,18 @@ function RuntimePanel() {
             {mem.limitMb ? t('{n} MiB', { n: mem.limitMb }) : t('no limit')} ({SOURCE_LABEL[mem.source] ? t(SOURCE_LABEL[mem.source]) : mem.source})
           </span>
         </div>
-        <p className="page-sub" style={{ margin: 'var(--sp-1) 0 0' }}>
+        <p className="page-sub" style={{ margin: 'var(--s1) 0 0' }}>
           {t('Soft heap cap so the runtime collects garbage before the container is OOM-killed. Empty means no limit.')}
         </p>
       </div>
 
       <div className="field">
         <span className="label">{t('Provider cache TTLs (hours)')}</span>
-        <p className="page-sub" style={{ margin: '0 0 var(--sp-2)' }}>
+        <p className="page-sub" style={{ margin: '0 0 var(--s2)' }}>
           {t("How long each source's ratings stay cached. A render caches for the shortest contributing provider's TTL.")}
         </p>
         <div className="panel panel-table">
-          <table className="table">
+          <table className="data">
             <thead><tr><th scope="col">{t('Provider')}</th><th scope="col">{t('Hours')}</th><th scope="col">{t('Source')}</th><th scope="col"><span className="sr-only">{t('Actions')}</span></th></tr></thead>
             <tbody>
               {ttls.map(entry => <TTLRow key={`${entry.provider}:${entry.hours}:${entry.source}`} entry={entry} busy={busy} onApply={applyTTL} onRevert={revertTTL} />)}
@@ -423,14 +423,14 @@ function TTLRow({ entry, busy, onApply, onRevert }: {
       <td><span className="page-sub">{SOURCE_LABEL[entry.source] ? t(SOURCE_LABEL[entry.source]) : entry.source}</span></td>
       <td style={{ whiteSpace: 'nowrap' }}>
         <button
-          className="btn btn-ghost btn-sm"
+          className="btn btn-tint"
           onClick={() => { const h = Number(draft); if (Number.isFinite(h) && h >= 0) onApply(entry.provider, h); }}
           disabled={busy !== null}
         >
           {rowBusy ? '…' : t('Apply')}
         </button>
         {entry.source === 'stored' && (
-          <button className="btn btn-ghost btn-sm" onClick={() => onRevert(entry.provider)} disabled={busy !== null}>
+          <button className="btn btn-tint" onClick={() => onRevert(entry.provider)} disabled={busy !== null}>
             {t('Revert')}
           </button>
         )}
@@ -487,7 +487,7 @@ function WarmPanel() {
           value={ids}
           onChange={e => { setIds(e.target.value); setError(null); }}
           placeholder={"tt0111161\ntt0468569\ntt0816692"}
-          style={{ fontFamily: 'var(--font-mono-stack)', resize: 'vertical' }}
+          style={{ fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace', resize: 'vertical' }}
         />
       </div>
 
@@ -507,13 +507,13 @@ function WarmPanel() {
       </div>
 
       {error && (
-        <div className="notice notice-error" role="alert">
+        <div className="notice down" role="alert">
           <AlertCircle size={14} aria-hidden />
           <span>{error}</span>
         </div>
       )}
       {result && (
-        <div className="notice notice-success" role="status">
+        <div className="notice ok" role="status">
           <Flame size={14} aria-hidden />
           <span>{result}</span>
         </div>
@@ -521,7 +521,7 @@ function WarmPanel() {
 
       <div>
         <button
-          className="btn btn-primary"
+          className="btn btn-ink"
           onClick={handleWarm}
           disabled={submitting || !ids.trim()}
         >
@@ -581,14 +581,14 @@ export function AdminClient() {
   };
 
   return (
-    <div className="page-inner">
-      <div className="admin-header">
+    <div className="pg">
+      <div className="pg-head">
         <div>
           <h1 className="page-title">{t('Admin')}</h1>
           <p className="page-sub">{t('Runtime metrics, source health, cache diagnostics, and log verbosity.')}</p>
         </div>
         <button
-          className="btn btn-ghost"
+          className="btn btn-tint"
           onClick={() => void load(tab)}
           disabled={loading || (tab !== 'metrics' && tab !== 'sources' && tab !== 'cache')}
           aria-label={t('Refresh data')}
@@ -599,7 +599,7 @@ export function AdminClient() {
         </button>
       </div>
 
-      <div role="tablist" aria-label={t('Admin sections')} className="tabs" style={{ marginBottom: 'var(--sp-4)' }} onKeyDown={tablistKeyNav}>
+      <div role="tablist" aria-label={t('Admin sections')} className="tabs" style={{ marginBottom: 'var(--s4)' }} onKeyDown={tablistKeyNav}>
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -618,7 +618,7 @@ export function AdminClient() {
       </div>
 
       {error && (
-        <div className="notice notice-error" style={{ marginBottom: 'var(--sp-4)' }} role="alert">
+        <div className="notice down" style={{ marginBottom: 'var(--s4)' }} role="alert">
           <AlertCircle size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
           <span>{error}</span>
         </div>
@@ -634,9 +634,9 @@ export function AdminClient() {
           className={tab === id ? 'tabpanel-enter' : undefined}
         >
           {loading && tab === id && (
-            <div className="stat-strip" aria-label={t('Loading data')} aria-busy="true" style={{ border: 'none', background: 'transparent', gap: 'var(--sp-3)' }}>
+            <div className="stat-strip" aria-label={t('Loading data')} aria-busy="true" style={{ border: 'none', background: 'transparent', gap: 'var(--s3)' }}>
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="skeleton" style={{ height: '5rem', flex: '1 1 9rem' }} />
+                <div key={i} className="sk-block" style={{ height: '5rem', flex: '1 1 9rem' }} />
               ))}
             </div>
           )}

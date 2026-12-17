@@ -212,9 +212,8 @@ func TestRenderImageAllFamilies(t *testing.T) {
 }
 
 func TestRenderImageInvalidTypeFallsToSPA(t *testing.T) {
-	// Invalid media types are no longer API routes; they fall through to the
-	// static handler (SPA) which returns 200 with the index page (no embedded UI
-	// in tests) or 404 if there's no static handler registered.
+	// Invalid media types are not API routes; they fall through to the static
+	// handler, which answers 404 either way.
 	h := NewHandler("test", nil, nil, nil, nil, config.Config{})
 	req := httptest.NewRequest(http.MethodGet, "/invalid-type/tt0816692", nil)
 	rr := httptest.NewRecorder()

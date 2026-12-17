@@ -208,6 +208,8 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 		// parameter is the profile's own id, never its alias, legacy uuid or a
 		// shared profile. Gates the watched-progress bar.
 		ownerProfileID := ""
+		// The profile whose artwork picks apply to this render.
+		var pickProfile *profile.Profile
 		if configParam != "default" {
 			if len(configParam) > 0 && configParam[0] == '{' {
 				// Inline JSON config — used by the live preview without a saved profile.
@@ -224,9 +226,12 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 					if pid, err := previewSigner.verify(pkt); err != nil {
 						logger.DebugContext(r.Context(), "Ignored an invalid or expired preview token",
 							"id", logging.RequestID(r.Context()))
-					} else if p, err := store.Get(pid); err == nil && len(p.ProviderKeys) > 0 {
-						r = r.WithContext(provider.WithKeys(r.Context(), p.ProviderKeys))
-						ownerKeyFP = provider.KeysFingerprint(p.ProviderKeys)
+					} else if p, err := store.Get(pid); err == nil {
+						pickProfile = p
+						if len(p.ProviderKeys) > 0 {
+							r = r.WithContext(provider.WithKeys(r.Context(), p.ProviderKeys))
+							ownerKeyFP = provider.KeysFingerprint(p.ProviderKeys)
+						}
 					}
 				}
 			} else if store != nil {
@@ -263,6 +268,7 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 					// resolve the one for this request's media type.
 					imgCfg = imageconfig.ParseSurface(p.Config, mediaType)
 					profileLoaded = true
+					pickProfile = p
 					// The owner's own provider credentials stand in for the
 					// server's for their renders. They ride on the context so
 					// the providers built at startup are reused as they are.
@@ -341,10 +347,16 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 		if ownerProfileID != "" && mediaType == "poster" && imgCfg.WatchedProgress {
 			watchedPct = watch.MoviePercent(r.Context(), ownerProfileID, id, reqContentType)
 		}
+		pick := pickProfile.PickFor(id, mediaType, reqContentType)
+		pickURL := ""
+		if pick != nil {
+			pickURL = pick.URL
+		}
 		cfgKeyInput := renderKeyInput(imgCfg, renderKeyParts{
 			id: id, configParam: configParam, profileLoaded: profileLoaded,
 			contentType: reqContentType, ownerKeyFP: ownerKeyFP, cacheBuster: queryValue(raw, "cb", ""),
 			watched: watchedKeyPart(ownerProfileID, watchedPct),
+			pick:    pickURL,
 		})
 		cacheKey := render.TypedCacheKey(mediaType, id, cfgKeyInput, uuid)
 		var pngBytes []byte
@@ -552,7 +564,9 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 					MediaID:     id,
 					Config:      imgCfg,
 					// Zero unless the owner asked for the bar on their own id.
-					WatchedPercent: watchedPct,
+					WatchedPercent:  watchedPct,
+					ArtworkURL:      pickURL,
+					ArtworkTextless: pick != nil && pick.Language == "",
 				})
 				if renderResult != nil {
 					pngBytes = renderResult.ImageBytes
@@ -943,11 +957,11 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// staticFileHandler serves an embedded SPA using a recording wrapper that
-// intercepts 404s and applies Next.js-style resolution:
-//  1. /_next/... and files with extensions → exact match or 404.html
-//  2. /admin, /configurator → {slug}.html
-//  3. Unknown extension-less paths → index.html (SPA fallback)
+// staticFileHandler serves the embedded static export:
+//  1. / → index.html
+//  2. Paths with a dot (assets, /_next/...) → the file itself
+//  3. /admin, /configurator → {slug}.html
+//  4. Anything else → 404.html with status 404
 func staticFileHandler(fsys fs.FS) http.HandlerFunc {
 	fileServer := http.FileServerFS(fsys)
 
@@ -975,11 +989,28 @@ func staticFileHandler(fsys fs.FS) http.HandlerFunc {
 		http.ServeContent(w, r, st.Name(), st.ModTime(), rc)
 	}
 
+	notFound := func(w http.ResponseWriter, r *http.Request) {
+		body, err := fs.ReadFile(fsys, "404.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", mime("404.html"))
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusNotFound)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(body)
+		}
+	}
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 
-		// Pass asset requests (contain a dot) directly to the file server.
 		if strings.Contains(p, ".") {
+			if _, err := fs.Stat(fsys, p); err != nil {
+				notFound(w, r)
+				return
+			}
 			fileServer.ServeHTTP(w, r)
 			return
 		}
@@ -997,8 +1028,7 @@ func staticFileHandler(fsys fs.FS) http.HandlerFunc {
 			return
 		}
 
-		// SPA fallback for unknown routes.
-		serveContent(w, r, "index.html")
+		notFound(w, r)
 	}
 }
 

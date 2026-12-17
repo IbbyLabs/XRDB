@@ -46,6 +46,11 @@ type Request struct {
 	// as a bar when Config.WatchedProgress is on. Zero draws nothing. Only the
 	// render handler sets it, and only for the profile owner's own requests.
 	WatchedPercent int
+	// ArtworkURL is an image the profile owner chose for this title and
+	// surface. It replaces the selected artwork when it can be fetched.
+	ArtworkURL string
+	// ArtworkTextless says the chosen poster carries no title text.
+	ArtworkTextless bool
 	// artworkFrom names the provider whose artwork was actually used, set once
 	// the artwork is fetched. The ratings pass skips that provider because it has
 	// already answered; the configured source is not it when the source could not
@@ -165,6 +170,8 @@ type Pipeline struct {
 	// alternate, so the comparison costs one extra fetch per title rather than
 	// one per render.
 	badPosters badPosters
+	// choices holds the artwork picker's merged lists.
+	choices choicesCache
 	// streamBreak stops asking a stream addon that has stopped answering.
 	streamBreak  streamBreaker
 	qualityCache *qualityCache
@@ -2597,6 +2604,22 @@ func (p *Pipeline) fetchSourceImageAndMeta(ctx context.Context, req Request) (_ 
 				"requested", req.Config.Language, "effective", local.Language)
 		} else {
 			mergeArtworkURLs(baseMeta, meta)
+		}
+		if req.ArtworkURL != "" && baseFrom == name {
+			chosen := provider.TMDBImageAt(req.ArtworkURL, req.MediaType, string(req.Config.Size))
+			waitingOn, waitingFor = name, "image"
+			data, ferr := p.fetcher.Fetch(ctx, chosen)
+			if ferr == nil && len(data) > 0 {
+				if req.MediaType == "poster" {
+					baseMeta.PosterTextless = req.ArtworkTextless
+				}
+				p.enrichMetaForOverlays(ctx, req, baseMeta)
+				p.log().DebugContext(ctx, "Used the artwork the profile owner chose for this title",
+					"id", logging.RequestID(ctx), "media_type", req.MediaType, "media_id", req.MediaID)
+				return data, baseMeta, ratingIDFor(episodeRatingID, req.MediaID), name, chosen, nil
+			}
+			p.log().WarnContext(ctx, "The chosen artwork could not be fetched, so the usual pick is used",
+				"id", logging.RequestID(ctx), "media_type", req.MediaType, "media_id", req.MediaID, "error", ferr)
 		}
 		// Strict per-surface selection: no logo→poster substitution yet, so the
 		// loop keeps trying other providers for a real logo first.

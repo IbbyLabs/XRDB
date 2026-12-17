@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // FR-215: the instance key survives a closed browser only when the user opts in.
 test('the instance key is remembered on this device only when switched on', async ({ page, context }) => {
-  await page.goto('/configurator');
+  await page.goto('/configurator-classic');
   await page.getByRole('tab', { name: /install/i }).click();
 
   const toggle = page.getByRole('switch', { name: /remember on this device/i });
@@ -17,7 +17,7 @@ test('the instance key is remembered on this device only when switched on', asyn
 
   // A fresh tab has an empty sessionStorage, which is what a closed browser leaves.
   const fresh = await context.newPage();
-  await fresh.goto('/configurator');
+  await fresh.goto('/configurator-classic');
   await fresh.getByRole('tab', { name: /install/i }).click();
   await expect(fresh.getByLabel('Instance API key')).toHaveValue('test-instance-key');
 

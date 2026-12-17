@@ -1110,6 +1110,23 @@ func passesQualityFloor(img tmdbImage, opts ArtworkOptions) bool {
 	return true
 }
 
+// voteShrink is how many votes an image needs before its average counts for half.
+const voteShrink = 5.0
+
+// voteScore is an image's vote average shrunk towards zero by its vote count.
+func voteScore(img tmdbImage) float64 {
+	v := float64(img.VoteCount)
+	return img.VoteAverage * v / (v + voteShrink)
+}
+
+// ranksAbove orders images by voteScore, then by raw vote average.
+func ranksAbove(a, b tmdbImage) bool {
+	if sa, sb := voteScore(a), voteScore(b); sa != sb {
+		return sa > sb
+	}
+	return a.VoteAverage > b.VoteAverage
+}
+
 // selectImagePath picks an image variant according to language and text
 // preference. defaultPath is TMDB's canonical pick (poster_path etc.) and is
 // the fallback whenever no candidate matches.
@@ -1137,18 +1154,22 @@ func selectImagePath(images []tmdbImage, defaultPath, lang string, opts ArtworkO
 	isRenderable := func(path string) bool {
 		return path != "" && !strings.HasSuffix(strings.ToLower(path), ".svg")
 	}
-	// bestBy returns the highest-voted image matching the predicate.
+	// bestBy returns the best-ranked image matching the predicate.
 	bestBy := func(match func(tmdbImage) bool) string {
-		best, bestVotes := "", -1.0
-		for _, img := range images {
-			if !isRenderable(img.FilePath) || !match(img) {
+		var best *tmdbImage
+		for i := range images {
+			img := &images[i]
+			if !isRenderable(img.FilePath) || !match(*img) {
 				continue
 			}
-			if img.VoteAverage > bestVotes {
-				best, bestVotes = img.FilePath, img.VoteAverage
+			if best == nil || ranksAbove(*img, *best) {
+				best = img
 			}
 		}
-		return best
+		if best == nil {
+			return ""
+		}
+		return best.FilePath
 	}
 
 	inLang := func(img tmdbImage) bool { return lang != "" && langOf(img) == lang }
@@ -1221,8 +1242,8 @@ func selectImagePath(images []tmdbImage, defaultPath, lang string, opts ArtworkO
 				candidates = append(candidates, img)
 			}
 		}
-		sort.Slice(candidates, func(i, j int) bool {
-			return candidates[i].VoteAverage > candidates[j].VoteAverage
+		sort.SliceStable(candidates, func(i, j int) bool {
+			return ranksAbove(candidates[i], candidates[j])
 		})
 		if len(candidates) > 1 {
 			return candidates[1].FilePath
