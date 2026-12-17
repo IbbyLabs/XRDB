@@ -2,6 +2,19 @@
 
 All notable changes to XRDB are documented here.
 
+## [4.0.1](https://github.com/IbbyLabs/XRDB/compare/v4.0.0...v4.0.1) (2026-12-17)
+
+
+### Fixed
+
+* **v4:** fit the preview title row at 320px ([7c202cc](https://github.com/IbbyLabs/XRDB/commit/7c202ccd03ff93dde9426d839779a1cec24cd705))
+
+
+### Documentation
+
+* **v4:** count the two v4-only artwork controls in the mapping summary ([cef0bff](https://github.com/IbbyLabs/XRDB/commit/cef0bffa88f4d34608d2f4f6e0f2ed97b597af5f))
+* **v4:** tidy the mapping summary sentence ([2fe7a4b](https://github.com/IbbyLabs/XRDB/commit/2fe7a4bffe56a6619dba0a9e0a7a2e3bacf73579))
+
 ## [4.0.0](https://github.com/IbbyLabs/XRDB/compare/v3.158.0...v4.0.0) (2026-12-17)
 
 
