@@ -7,6 +7,10 @@ Stremio (via AIOMetadata), and anything else that takes one.
 
 ![Posters rendered by XRDB, with rating, genre, age and quality badges](docs/images/samples.jpg)
 
+Left to right: the Full info, Critics panel, Library quality and Cinematic templates, with Dune: Part Two on a hand-picked MediUX poster. Tarzan shows watch progress from Trakt along the bottom edge, larger below. Watch progress covers movies for now, with series coming soon.
+
+<img src="docs/images/progress.jpg" alt="Tarzan poster with a watch progress bar along the bottom edge" width="300">
+
 - **One container.** The web configurator is embedded in a single Go binary.
 - **Fast.** Pure-Go render pipeline with a two-tier (memory + disk) cache.
 - **Small.** A default poster is around 38 KB, inside Stremio's 100 KB limit
