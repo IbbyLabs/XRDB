@@ -45,6 +45,15 @@ function classifyCommit(subject) {
   return 'Changed';
 }
 
+// The role is pinged only when the build carries a feat or fix commit.
+export function roleForCommits(commits, roleId) {
+  const notable = commits.some((commit) => {
+    const subject = String(commit?.commit?.message || commit?.message || '').split(/\r?\n/, 1)[0].trim().toLowerCase();
+    return /^(feat|fix)(\([^)]*\))?!?:/.test(subject);
+  });
+  return notable ? roleId : '';
+}
+
 function toDetailedItem(commit) {
   const subject = normalizeSummary(commit?.commit?.message?.split(/\r?\n/, 1)[0] || commit?.commit?.message || commit?.message || 'Update');
   // Commit bodies are hard-wrapped, so one bullet per line splits sentences.
@@ -206,7 +215,7 @@ async function main() {
     release,
     previousReleaseTag: '',
     isTagFallback: true,
-    discordRoleId,
+    discordRoleId: roleForCommits(commits, discordRoleId),
   });
 
   for (const payload of payloads) {

@@ -9,7 +9,7 @@ import test from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { ATTRIBUTION, buildBodyFromCommits } from './post-discord-dev-build.mjs';
+import { ATTRIBUTION, buildBodyFromCommits, roleForCommits } from './post-discord-dev-build.mjs';
 import { buildDiscordReleasePayloads } from './post-discord-release.mjs';
 
 const NAME = 'XRDB_RENDER_QUEUE_WAIT_BURST_SECONDS';
@@ -113,4 +113,12 @@ test('the strip pattern is the CI scan pattern', () => {
   // Equal sources still diverge if one side stops ignoring case.
   assert.ok(ATTRIBUTION.flags.includes('i'), 'the strip must be case-insensitive');
   assert.match(workflow, /grep\s+-[a-z]*i[a-z]*E/, 'the scan must grep case-insensitively');
+});
+
+test('the role is pinged only when a feat or fix commit is in the build', () => {
+  const commit = (message) => ({ commit: { message } });
+  assert.equal(roleForCommits([commit('docs: tidy'), commit('chore: bump'), commit('test(v4): pin')], '42'), '');
+  assert.equal(roleForCommits([commit('docs: tidy'), commit('fix(v4): fit the title row')], '42'), '42');
+  assert.equal(roleForCommits([commit('feat!: drop the old route')], '42'), '42');
+  assert.equal(roleForCommits([commit('feat(api): add sizes')], ''), '');
 });
