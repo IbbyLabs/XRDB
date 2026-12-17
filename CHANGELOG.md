@@ -2,6 +2,13 @@
 
 All notable changes to XRDB are documented here.
 
+## [4.0.0](https://github.com/IbbyLabs/XRDB/compare/v3.158.0...v4.0.0) (2026-12-17)
+
+
+### Chores
+
+* release 4.0.0 ([409a3a3](https://github.com/IbbyLabs/XRDB/commit/409a3a3360e28682756e447e625a872260815320))
+
 ## [3.158.0](https://github.com/IbbyLabs/XRDB/compare/v3.157.0...v3.158.0) (2026-12-14)
 
 
