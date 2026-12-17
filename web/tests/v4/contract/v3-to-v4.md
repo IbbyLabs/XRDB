@@ -1,6 +1,6 @@
 # XRDB v3 to v4: where every option lives
 
-Generated from v3-inventory.md by build/mapping.py. **364 of 364 option lines mapped, none unplaced**: 342 the v3 configurator draws, and 20 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json). The parser also accepts media, silver and community-badge as quality badge styles, but they draw exactly as Tile, so they are not listed.
+Generated from v3-inventory.md by build/mapping.py. **364 of 364 option lines mapped, none unplaced**: 342 the v3 configurator draws, and 20 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json), and 2 new in v4 (the FR-250 artwork controls). The parser also accepts media, silver and community-badge as quality badge styles, but they draw exactly as Tile, so they are not listed.
 
 Changes: API 17, Added 5, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
 
