@@ -253,6 +253,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .pv-title .btn { min-height: 44px; padding: 0 12px; font-size: var(--t-footnote); flex: none; }
 .pv-title .btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 .pv-title .btn.is-busy svg { animation: spin 900ms linear infinite; }
+@media (max-width: 374px) { .pv-title { flex-wrap: wrap; } .pv-title b { flex-basis: 100%; } }
 .pv-pins { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 .pv-pins li { display: inline-flex; align-items: center; max-width: 100%; border-radius: var(--r-pill); background: var(--fill-quiet); border: 1px solid var(--line-soft); animation: dot-in var(--dur-spring) var(--spring); }
 .pv-pins li.on { border-color: var(--hair-strong); background: var(--tint); }

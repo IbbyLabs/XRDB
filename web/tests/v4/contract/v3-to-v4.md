@@ -1,8 +1,8 @@
 # XRDB v3 to v4: where every option lives
 
-Generated from v3-inventory.md by build/mapping.py. **362 of 362 option lines mapped, none unplaced**: 342 the v3 configurator draws, and 20 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json). The parser also accepts media, silver and community-badge as quality badge styles, but they draw exactly as Tile, so they are not listed.
+Generated from v3-inventory.md by build/mapping.py. **364 of 364 option lines mapped, none unplaced**: 342 the v3 configurator draws, and 20 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json). The parser also accepts media, silver and community-badge as quality badge styles, but they draw exactly as Tile, so they are not listed.
 
-Changes: API 17, Added 3, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
+Changes: API 17, Added 5, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
 
 186 of them are drawn in the mockups (the HTML carries `data-field` with the v3 name, so a test can grep for it). The rest belong to sections that are mapped but not mocked: Ratings, Scores, Quality and Streaming, Output and Profile.
 
@@ -361,6 +361,8 @@ One default differs between the Go parser and the configurator on purpose: the r
 | `artworkSource#kitsu` | 9a. | "Kitsu" | Artwork › Artwork Source (suggested) | Added | Server accepts it and renders it; v3 never offered it. Needs a yes before v4 offers it. |  |
 | `artworkSource#mediux` | 9a. | "MediUX" | Artwork › Artwork Source (suggested) | Added | Server accepts it and renders it; v3 never offered it. Needs a yes before v4 offers it. |  |
 | `qualityBadgesStyle#square` | 9a. | "Square" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. Draws quality badges with square corners. |  |
+| `artworkPicks` | 10. | (none) | Artwork › Chosen Artwork | Added | New in v4 (FR-250): per-title artwork picks saved on the profile. |  |
+| `action:artworkForTitle` | 10. | (none) | Preview › Title › Artwork | Added | New in v4 (FR-250): opens Choose Artwork for the title on preview. |  |
 | `api:lang` | 9b. | "lang or language" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:tmdbKey` | 9b. | "tmdbKey" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:cb` | 9b. | "cb" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |

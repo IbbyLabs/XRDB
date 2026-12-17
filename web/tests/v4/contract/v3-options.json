@@ -1,9 +1,9 @@
 {
   "source": "XRDB v3 configurator (web/components/configurator-*.tsx), inventoried 2026-12-02; server-only entries (section 9) and corrections from the Go code at 49859385, see parity-audit.md",
-  "count": 362,
+  "count": 364,
   "configKeys": 267,
   "exposedInV3": 342,
-  "notExposedInV3": 24,
+  "notExposedInV3": 26,
   "notes": [
     "One entry per option line in v3-inventory.md. id is unique; key is the config key when the option writes one.",
     "label is the v4 label in US spelling: from the mockups where they draw the option (labelSource v4), otherwise the v3 label with US spelling. v3Label is v3's own wording, verbatim.",
@@ -5790,6 +5790,34 @@
       "exposedInV3": false,
       "values": "free text",
       "help": "A display name stored on the profile beside the alias (internal/profile/store.go:35), accepted by POST /profile and PUT /profile/{id} (web/lib/api.ts:155). v3 never sets it and only passes an existing one through on update."
+    },
+    {
+      "id": "artworkPicks",
+      "key": null,
+      "kind": "persist",
+      "group": "10. Added in v4 (no v3 control)",
+      "type": "profile field",
+      "label": "Chosen Artwork",
+      "labelSource": "v4",
+      "v3Label": null,
+      "scope": "profile",
+      "exposedInV3": false,
+      "values": "list of per-title artwork picks saved on the profile",
+      "help": "FR-250. Stored on the profile as artworkPicks (web/lib/artwork-picks.ts), shown in the Artwork section's Chosen Artwork panel."
+    },
+    {
+      "id": "action:artworkForTitle",
+      "key": null,
+      "kind": "action",
+      "group": "10. Added in v4 (no v3 control)",
+      "type": "button",
+      "label": "Artwork",
+      "labelSource": "v4",
+      "v3Label": null,
+      "scope": "page",
+      "exposedInV3": false,
+      "values": "opens Choose Artwork for the title on preview",
+      "help": "FR-250. Beside Pin and Shuffle in the preview title row; hidden for Thumbnail."
     }
   ],
   "renderConstants": [
