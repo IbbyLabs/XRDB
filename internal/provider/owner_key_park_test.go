@@ -15,7 +15,7 @@ import (
 )
 
 const parkTestSource = "parktest"
-const parkTestKey = "fixture-owner-k-aaaa"
+const parkTestKey = "fixture-owner-k-aaaa" // gitleaks:allow
 
 type parkFixture struct {
 	hits   atomic.Int64
