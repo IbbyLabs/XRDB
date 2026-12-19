@@ -341,11 +341,11 @@ func NewHandler(version string, store *profile.Store, settingsStore *settings.St
 		}
 
 		reqContentType := normalizeContentType(queryValue(raw, "type", ""))
-		// The bar's value comes from the owner's Trakt account. The wp
+		// The bar's value comes from the owner's tracker account. The wp
 		// parameter a poster URL carries only moves the URL and is never read.
 		watchedPct := 0
 		if ownerProfileID != "" && mediaType == "poster" && imgCfg.WatchedProgress {
-			watchedPct = watch.MoviePercent(r.Context(), ownerProfileID, id, reqContentType)
+			watchedPct = watch.Percent(r.Context(), watchOwner(pickProfile, imgCfg), id, reqContentType)
 		}
 		pick := pickProfile.PickFor(id, mediaType, reqContentType)
 		pickURL := ""

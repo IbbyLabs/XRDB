@@ -7,11 +7,11 @@ import type { TFunction } from '@/lib/i18n';
 import type { ConfigState, UpdateConfigFn } from './configurator-types';
 import {
   ARTWORK_OPTIONS, SIZE_OPTIONS, TEXT_PREF_OPTIONS, LANG_OPTIONS, ORIGINAL_LANGUAGE,
-  AGE_POS_OPTIONS, SIX_POS_OPTIONS, GENRE_POS_OPTIONS, QUALITY_BADGE_OPTIONS, TREND_STYLE_OPTIONS, TRENDING_RANK_POS_OPTIONS,
+  AGE_POS_OPTIONS, SIX_POS_OPTIONS, GENRE_POS_OPTIONS, QUALITY_BADGE_OPTIONS, TREND_STYLE_OPTIONS, TRENDING_RANK_POS_OPTIONS, WATCHED_SOURCES,
   OUTPUT_FORMAT_OPTIONS, TOP_RATED_STYLE_OPTIONS, QUALITY_MODE_OPTIONS, QUALITY_BEST_TIERS,
   suppressedQualityBadges,
 } from './configurator-types';
-import { QualityFine, GenreFine, OutlineFine, AggregateFine, AgeFine, ProvidersFine, TitleLogoFine, ReleaseStatusFine, TrendingFine, ScaleOffsetFields, AwardsBorderFields, hasAnyRatingSource } from './configurator-fine';
+import { QualityFine, GenreFine, OutlineFine, AggregateFine, AgeFine, ProvidersFine, TitleLogoFine, ReleaseStatusFine, TrendingFine, ScaleOffsetFields, AwardsBorderFields, hasAnyRatingSource, ColorField, NumField } from './configurator-fine';
 
 // TMDB's names for the major services; matching folds variants such as "with Ads".
 export const STREAMING_SERVICES = [
@@ -689,12 +689,34 @@ export function DisplayPanel({ uid, mediaType, config, onUpdate, onToggleBadge, 
           <Section title={t('Watched progress')}>
             <ToggleRow
               label={t('Show watched progress on posters')}
-              hint={t('A bar along the bottom of movie posters, filled to how far you are through each one on Trakt')}
+              hint={t('A bar along the bottom of posters, filled to how far you are through the movie or series')}
               note={config.watchedProgress ? t('Only shows on install links that use your profile ID. Your alias and shared links never show it.') : undefined}
               checked={config.watchedProgress}
               onChange={() => onUpdate('watchedProgress', !config.watchedProgress)}
             />
-            {config.watchedProgress && traktLink}
+            {config.watchedProgress && (
+              <Field label={t('Progress From')} htmlFor={`${uid}-watchedsource`}>
+                <select
+                  id={`${uid}-watchedsource`}
+                  className="select"
+                  value={config.watchedSource}
+                  onChange={e => onUpdate('watchedSource', e.target.value)}
+                >
+                  {WATCHED_SOURCES.map(o => <option key={o.id} value={o.id}>{t(o.label)}</option>)}
+                </select>
+              </Field>
+            )}
+            {config.watchedProgress && (
+              <>
+                <ColorField id={`${uid}-watched-color`} label={t('Bar Color')} value={config.watchedBarColor}
+                  onChange={v => onUpdate('watchedBarColor', v)} fallback="#ffffff" resetLabel={t('Auto')} />
+                <NumField id={`${uid}-watched-scale`} label={t('Bar thickness (%)')} value={config.watchedBarScale}
+                  onChange={v => onUpdate('watchedBarScale', v)} min={25} max={400} placeholder="100" />
+              </>
+            )}
+            {config.watchedProgress && (config.watchedSource === 'mdblist'
+              ? <p className="hint">{t('Add your own MDBList API key to this profile. The server’s key cannot see what you have watched.')}</p>
+              : traktLink)}
           </Section>
         )}
 

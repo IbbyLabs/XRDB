@@ -12,8 +12,10 @@ import (
 	"time"
 
 	"xrdb_rewrite/internal/config"
+	"xrdb_rewrite/internal/imageconfig"
 	"xrdb_rewrite/internal/logging"
 	"xrdb_rewrite/internal/profile"
+	"xrdb_rewrite/internal/provider"
 	"xrdb_rewrite/internal/watchprogress"
 )
 
@@ -22,6 +24,8 @@ import (
 var (
 	traktAPIBase  = ""
 	traktAuthBase = ""
+	// mdblistSyncBase is empty in production, meaning MDBList's own host.
+	mdblistSyncBase = ""
 )
 
 // traktLinkStartsPerHour caps device sign-ins started per client address.
@@ -43,14 +47,29 @@ func newWatchService(version string, cfg config.Config, store *profile.Store, lo
 		UserAgent:    "XRDB/" + strings.TrimPrefix(strings.TrimSpace(version), "v"),
 		APIBase:      traktAPIBase,
 		AuthBase:     traktAuthBase,
+		MDBListBase:  mdblistSyncBase,
 		Logger:       logger,
 	})
-	logger.Info("Configured watched progress from Trakt",
-		"available", svc.Available(),
+	logger.Info("Configured watched progress from Trakt and MDBList",
+		"trakt_available", svc.Available(),
 		"client_id_set", cfg.TraktClientID != "",
 		"client_secret_set", cfg.TraktClientSecret != "",
 		"secrets_storable", store != nil && store.CanStoreSecrets())
 	return svc
+}
+
+// watchOwner names the tracker account behind p's bar. MDBList is read with the
+// key the owner saved on the profile, never the server's.
+func watchOwner(p *profile.Profile, cfg imageconfig.Config) watchprogress.Owner {
+	if p == nil {
+		return watchprogress.Owner{}
+	}
+	o := watchprogress.Owner{ProfileID: p.ID, Source: watchprogress.SourceTrakt}
+	if cfg.WatchedSource == string(watchprogress.SourceMDBList) {
+		first, _, _ := strings.Cut(p.ProviderKeys[provider.KeyMDBList], ",")
+		o.Source, o.MDBListKey = watchprogress.SourceMDBList, strings.TrimSpace(first)
+	}
+	return o
 }
 
 // watchedKeyPart is the render cache key term for a bar drawn for one owner:

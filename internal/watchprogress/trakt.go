@@ -1,6 +1,6 @@
-// Package watchprogress reads how far a profile owner is through each title
-// from their own tracker account, for the progress bar drawn on their posters.
-// Trakt is the only source, and movies the only kind it is asked about.
+// Package watchprogress reads how far a profile owner is through each movie and
+// series from their own Trakt or MDBList account, for the progress bar drawn on
+// their posters.
 package watchprogress
 
 import (
@@ -12,6 +12,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -22,8 +23,13 @@ const (
 	defaultTraktAuthBase = "https://auth.trakt.tv"
 	// DefaultRedirectURI is the out-of-band URI Trakt apps list for device sign-in.
 	DefaultRedirectURI = "urn:ietf:wg:oauth:2.0:oob"
-	// maxTraktBody bounds a sync response; a watched history is a few MB at most.
-	maxTraktBody = 16 << 20
+	// maxSyncBody bounds one sync response.
+	maxSyncBody = 16 << 20
+	// Trakt caps a page at 250 items, or 100 with extended=progress.
+	traktMoviePage = 250
+	traktShowPage  = 100
+	// maxTraktPages bounds one history read.
+	maxTraktPages = 80
 )
 
 var (
@@ -33,21 +39,25 @@ var (
 	ErrInvalidGrant = errors.New("trakt refused the refresh token")
 )
 
-// RateLimitedError is a 429 from Trakt.
-type RateLimitedError struct{ RetryAfter time.Duration }
-
-func (e *RateLimitedError) Error() string {
-	return fmt.Sprintf("trakt rate limited the request, retry after %s", e.RetryAfter)
+// RateLimitedError is a 429 from a tracker.
+type RateLimitedError struct {
+	Service    string
+	RetryAfter time.Duration
 }
 
-// StatusError is any other unexpected status from Trakt.
+func (e *RateLimitedError) Error() string {
+	return fmt.Sprintf("%s rate limited the request, retry after %s", e.Service, e.RetryAfter)
+}
+
+// StatusError is any other unexpected status from a tracker.
 type StatusError struct {
-	Path   string
-	Status int
+	Service string
+	Path    string
+	Status  int
 }
 
 func (e *StatusError) Error() string {
-	return fmt.Sprintf("trakt answered %s with status %d", e.Path, e.Status)
+	return fmt.Sprintf("%s answered %s with status %d", e.Service, e.Path, e.Status)
 }
 
 // TraktClient speaks the parts of the Trakt API this package needs. Errors it
@@ -128,13 +138,6 @@ func (c *TraktClient) redirectURI() string {
 	return DefaultRedirectURI
 }
 
-func (c *TraktClient) httpClient() *http.Client {
-	if c.HTTP != nil {
-		return c.HTTP
-	}
-	return http.DefaultClient
-}
-
 // withSecret adds the client secret to an auth body when one is configured.
 func (c *TraktClient) withSecret(body map[string]string) map[string]string {
 	if c.ClientSecret != "" {
@@ -143,7 +146,7 @@ func (c *TraktClient) withSecret(body map[string]string) map[string]string {
 	return body
 }
 
-func (c *TraktClient) newRequest(ctx context.Context, method, url string, body any) (*http.Request, error) {
+func (c *TraktClient) newRequest(ctx context.Context, method, target string, body any) (*http.Request, error) {
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -152,7 +155,7 @@ func (c *TraktClient) newRequest(ctx context.Context, method, url string, body a
 		}
 		rd = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, url, rd)
+	req, err := http.NewRequestWithContext(ctx, method, target, rd)
 	if err != nil {
 		return nil, fmt.Errorf("build trakt request: %w", err)
 	}
@@ -165,19 +168,26 @@ func (c *TraktClient) newRequest(ctx context.Context, method, url string, body a
 	return req, nil
 }
 
-// do sends req and returns the response. Transport errors are reduced to their
-// kind so a URL or header never ends up in a log line.
 func (c *TraktClient) do(req *http.Request) (*http.Response, error) {
-	resp, err := c.httpClient().Do(req)
+	return send(c.HTTP, req, "trakt")
+}
+
+// send does req. Transport errors are reduced to their kind so a URL or header
+// never ends up in a log line.
+func send(client *http.Client, req *http.Request, service string) (*http.Response, error) {
+	if client == nil {
+		client = http.DefaultClient
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		if ctxErr := req.Context().Err(); ctxErr != nil {
-			return nil, fmt.Errorf("trakt request to %s: %w", req.URL.Path, ctxErr)
+			return nil, fmt.Errorf("%s request to %s: %w", service, req.URL.Path, ctxErr)
 		}
 		var netErr interface{ Timeout() bool }
 		if errors.As(err, &netErr) && netErr.Timeout() {
-			return nil, fmt.Errorf("trakt request to %s timed out", req.URL.Path)
+			return nil, fmt.Errorf("%s request to %s timed out", service, req.URL.Path)
 		}
-		return nil, fmt.Errorf("trakt request to %s failed", req.URL.Path)
+		return nil, fmt.Errorf("%s request to %s failed", service, req.URL.Path)
 	}
 	return resp, nil
 }
@@ -206,10 +216,10 @@ func (c *TraktClient) StartDevice(ctx context.Context) (DeviceCode, error) {
 	}
 	defer drain(resp)
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return DeviceCode{}, &RateLimitedError{RetryAfter: retryAfter(resp.Header)}
+		return DeviceCode{}, &RateLimitedError{Service: "trakt", RetryAfter: retryAfter(resp.Header)}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return DeviceCode{}, &StatusError{Path: req.URL.Path, Status: resp.StatusCode}
+		return DeviceCode{}, &StatusError{Service: "trakt", Path: req.URL.Path, Status: resp.StatusCode}
 	}
 	var dc DeviceCode
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&dc); err != nil {
@@ -249,7 +259,7 @@ func (c *TraktClient) PollDevice(ctx context.Context, deviceCode string) (PollRe
 	case http.StatusTeapot:
 		return PollDenied, Tokens{}, nil
 	}
-	return PollPending, Tokens{}, &StatusError{Path: req.URL.Path, Status: resp.StatusCode}
+	return PollPending, Tokens{}, &StatusError{Service: "trakt", Path: req.URL.Path, Status: resp.StatusCode}
 }
 
 // Refresh trades a refresh token for a new pair. Trakt's refresh tokens are
@@ -276,9 +286,9 @@ func (c *TraktClient) Refresh(ctx context.Context, refreshToken string) (Tokens,
 	case http.StatusBadRequest, http.StatusUnauthorized:
 		return Tokens{}, ErrInvalidGrant
 	case http.StatusTooManyRequests:
-		return Tokens{}, &RateLimitedError{RetryAfter: retryAfter(resp.Header)}
+		return Tokens{}, &RateLimitedError{Service: "trakt", RetryAfter: retryAfter(resp.Header)}
 	}
-	return Tokens{}, &StatusError{Path: req.URL.Path, Status: resp.StatusCode}
+	return Tokens{}, &StatusError{Service: "trakt", Path: req.URL.Path, Status: resp.StatusCode}
 }
 
 // Revoke ends the access token at Trakt.
@@ -294,7 +304,7 @@ func (c *TraktClient) Revoke(ctx context.Context, accessToken string) error {
 	}
 	defer drain(resp)
 	if resp.StatusCode != http.StatusOK {
-		return &StatusError{Path: req.URL.Path, Status: resp.StatusCode}
+		return &StatusError{Service: "trakt", Path: req.URL.Path, Status: resp.StatusCode}
 	}
 	return nil
 }
@@ -310,71 +320,175 @@ func decodeTokens(r io.Reader) (Tokens, error) {
 	return t, nil
 }
 
-type traktMovieIDs struct {
+type traktIDs struct {
 	IMDb string `json:"imdb"`
 	TMDB int    `json:"tmdb"`
+	TVDB int    `json:"tvdb"`
 }
 
-// MovieProgress reads the owner's paused movies and watched movies.
-func (c *TraktClient) MovieProgress(ctx context.Context, accessToken string) (Map, error) {
-	var playback []struct {
+func (i traktIDs) ids() titleIDs { return titleIDs(i) }
+
+// Activity is a stamp that moves when the owner's history or pauses change.
+func (c *TraktClient) Activity(ctx context.Context, accessToken string) (string, error) {
+	type times struct {
+		Watched string `json:"watched_at"`
+		Paused  string `json:"paused_at"`
+	}
+	var a struct {
+		Movies   times `json:"movies"`
+		Episodes times `json:"episodes"`
+		Shows    struct {
+			Reset string `json:"reset_at"`
+		} `json:"shows"`
+	}
+	if _, err := c.getJSON(ctx, accessToken, "/sync/last_activities", nil, &a); err != nil {
+		return "", err
+	}
+	stamp := strings.Join([]string{a.Movies.Watched, a.Movies.Paused, a.Episodes.Watched, a.Shows.Reset}, "|")
+	if strings.Trim(stamp, "|") == "" {
+		return "", nil
+	}
+	return stamp, nil
+}
+
+// Movies reads the owner's paused and watched movies.
+func (c *TraktClient) Movies(ctx context.Context, accessToken string) (titles, int, error) {
+	type playbackRow struct {
 		Progress float64   `json:"progress"`
 		PausedAt time.Time `json:"paused_at"`
 		Type     string    `json:"type"`
 		Movie    *struct {
-			IDs traktMovieIDs `json:"ids"`
+			IDs traktIDs `json:"ids"`
 		} `json:"movie"`
 	}
-	if err := c.getJSON(ctx, accessToken, "/sync/playback/movies", &playback); err != nil {
-		return Map{}, err
-	}
-	var watched []struct {
+	type watchedRow struct {
 		LastWatchedAt time.Time `json:"last_watched_at"`
 		Movie         *struct {
-			IDs traktMovieIDs `json:"ids"`
+			IDs traktIDs `json:"ids"`
 		} `json:"movie"`
 	}
-	if err := c.getJSON(ctx, accessToken, "/sync/watched/movies", &watched); err != nil {
-		return Map{}, err
+	playback, err := traktPages[playbackRow](ctx, c, accessToken, "/sync/playback/movies", traktMoviePage, "")
+	if err != nil {
+		return titles{}, 0, err
 	}
-
-	b := newMapBuilder()
+	watched, err := traktPages[watchedRow](ctx, c, accessToken, "/sync/watched/movies", traktMoviePage, "")
+	if err != nil {
+		return titles{}, 0, err
+	}
+	b := newTitleBuilder()
 	for _, w := range watched {
 		if w.Movie != nil {
-			b.add(w.Movie.IDs, 100, w.LastWatchedAt)
+			b.add(w.Movie.IDs.ids(), 100, w.LastWatchedAt)
 		}
 	}
 	for _, p := range playback {
 		if p.Movie == nil || (p.Type != "" && p.Type != "movie") {
 			continue
 		}
-		b.add(p.Movie.IDs, int(math.Floor(p.Progress)), p.PausedAt)
+		b.add(p.Movie.IDs.ids(), int(math.Floor(p.Progress)), p.PausedAt)
 	}
-	return b.m, nil
+	return b.t, b.count, nil
 }
 
-func (c *TraktClient) getJSON(ctx context.Context, accessToken, path string, out any) error {
-	req, err := c.newRequest(ctx, http.MethodGet, c.apiBase()+path, nil)
+type traktShowRow struct {
+	LastWatchedAt time.Time  `json:"last_watched_at"`
+	ResetAt       *time.Time `json:"reset_at"`
+	Show          *struct {
+		IDs           traktIDs `json:"ids"`
+		AiredEpisodes int      `json:"aired_episodes"`
+	} `json:"show"`
+	Seasons []struct {
+		Number   int `json:"number"`
+		Episodes []struct {
+			Number        int       `json:"number"`
+			LastWatchedAt time.Time `json:"last_watched_at"`
+		} `json:"episodes"`
+	} `json:"seasons"`
+}
+
+// watchedEpisodes counts regular episodes, and only those seen since the owner
+// last restarted the series.
+func (r traktShowRow) watchedEpisodes() int {
+	n := 0
+	for _, s := range r.Seasons {
+		if s.Number == 0 {
+			continue
+		}
+		for _, e := range s.Episodes {
+			if r.ResetAt != nil && e.LastWatchedAt.Before(*r.ResetAt) {
+				continue
+			}
+			n++
+		}
+	}
+	return n
+}
+
+// Shows reads how much of each started series the owner has watched.
+func (c *TraktClient) Shows(ctx context.Context, accessToken string) (titles, int, error) {
+	rows, err := traktPages[traktShowRow](ctx, c, accessToken, "/sync/watched/shows", traktShowPage, "progress")
 	if err != nil {
-		return err
+		return titles{}, 0, err
+	}
+	b := newTitleBuilder()
+	for _, r := range rows {
+		if r.Show != nil {
+			b.add(r.Show.IDs.ids(), seriesPercent(r.watchedEpisodes(), r.Show.AiredEpisodes), r.LastWatchedAt)
+		}
+	}
+	return b.t, b.count, nil
+}
+
+// traktPages reads every page of a list. X-Pagination-Page-Count ends the read,
+// as does an empty page.
+func traktPages[T any](ctx context.Context, c *TraktClient, accessToken, path string, limit int, extended string) ([]T, error) {
+	q := url.Values{"limit": {strconv.Itoa(limit)}}
+	if extended != "" {
+		q.Set("extended", extended)
+	}
+	var out []T
+	for page := 1; page <= maxTraktPages; page++ {
+		q.Set("page", strconv.Itoa(page))
+		var rows []T
+		h, err := c.getJSON(ctx, accessToken, path, q, &rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rows...)
+		pages, err := strconv.Atoi(h.Get("X-Pagination-Page-Count"))
+		if len(rows) == 0 || err != nil || page >= pages {
+			break
+		}
+	}
+	return out, nil
+}
+
+func (c *TraktClient) getJSON(ctx context.Context, accessToken, path string, q url.Values, out any) (http.Header, error) {
+	target := c.apiBase() + path
+	if len(q) > 0 {
+		target += "?" + q.Encode()
+	}
+	req, err := c.newRequest(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	resp, err := c.do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer drain(resp)
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusUnauthorized:
-		return ErrUnauthorized
+		return nil, ErrUnauthorized
 	case http.StatusTooManyRequests:
-		return &RateLimitedError{RetryAfter: retryAfter(resp.Header)}
+		return nil, &RateLimitedError{Service: "trakt", RetryAfter: retryAfter(resp.Header)}
 	default:
-		return &StatusError{Path: path, Status: resp.StatusCode}
+		return nil, &StatusError{Service: "trakt", Path: path, Status: resp.StatusCode}
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxTraktBody)).Decode(out); err != nil {
-		return fmt.Errorf("decode trakt %s: %w", path, err)
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxSyncBody)).Decode(out); err != nil {
+		return nil, fmt.Errorf("decode trakt %s: %w", path, err)
 	}
-	return nil
+	return resp.Header, nil
 }

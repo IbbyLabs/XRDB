@@ -39,7 +39,7 @@ export const SECTIONS: readonly SectionDef[] = [
     intro: msg('Quality badges and the streaming services a title is on.'),
     group: 'look', icon: 'i-tv', perSurface: true },
   { id: 'info', title: msg('Info and Progress'), summary: msg('Info line and watched progress'),
-    intro: msg('The info line under the title and your watched progress from Trakt.'),
+    intro: msg('The info line under the title and your watched progress from Trakt or MDBList.'),
     group: 'look', icon: 'i-lines', perSurface: true },
   { id: 'output', title: msg('Output'), summary: msg('Resolution, format and addon metadata'),
     intro: msg('Image size and format, and what the addon sends with its metadata.'),

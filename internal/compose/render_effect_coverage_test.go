@@ -56,8 +56,13 @@ var fixtureLimitedField = map[string]string{
 	// episode score; TestMALEpisodeOnlyDecidesTheFallbackOnARender covers it.
 	"malEpisodeOnly": "needs an anime episode request with a series MAL rating and an unscored episode",
 	// Draws only with Request.WatchedPercent, which the render handler fills
-	// from the owner's Trakt account; TestTheWatchedBarFillsToThePercent covers it.
+	// from the owner's tracker; TestTheWatchedBarFillsToThePercent covers it.
 	"watchedProgress": "needs a request carrying the owner's watched percent",
+	// Picks the tracker the render handler reads that percent from.
+	"watchedSource": "read by the render handler, before the render",
+	// Both style the bar watchedProgress draws; watched_bar_test.go covers them.
+	"watchedBarColor": "needs a request carrying the owner's watched percent",
+	"watchedBarScale": "needs a request carrying the owner's watched percent",
 }
 
 // ── Fixture ──────────────────────────────────────────────────────────────────

@@ -439,6 +439,12 @@ export const ALWAYS_SEND = new Set(['ratings']);
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
+/** Trackers the watched-progress bar can be read from. */
+export const WATCHED_SOURCES = [
+  { id: '', label: msg('Trakt') },
+  { id: 'mdblist', label: msg('MDBList') },
+];
+
 export interface ConfigState {
   size: string;
   outputFormat: string; // '' = auto | jpeg | png
@@ -505,8 +511,11 @@ export interface ConfigState {
   ageRatingOffsetX: number; // px nudge; 0 = default
   ageRatingOffsetY: number;
   hideCinemetaRating: boolean;
-  /** Draws the owner's Trakt progress on movie posters, on their own id only. */
+  /** Draws the owner's progress on posters, on their own id only. */
   watchedProgress: boolean;
+  watchedSource: string; // '' Trakt | 'mdblist'
+  watchedBarColor: string; // hex; '' = auto contrast
+  watchedBarScale: number; // percent; 0 = default (100%)
   backdropLogo: boolean;
   genre: boolean;
   genrePos: string;
@@ -778,6 +787,9 @@ export const DEFAULT_CONFIG: ConfigState = {
   ageRatingOffsetY: 0,
   hideCinemetaRating: false,
   watchedProgress: false,
+  watchedSource: '',
+  watchedBarColor: '',
+  watchedBarScale: 0,
   backdropLogo: false,
   genre: false,
   genrePos: 'inherit',

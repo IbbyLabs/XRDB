@@ -19,8 +19,8 @@ import (
 	"xrdb_rewrite/internal/provider"
 )
 
-// stubTrakt answers the Trakt routes with a fixed history: tt0000042 paused at
-// 42%, tt0000100 watched.
+// stubTrakt answers the Trakt routes with a fixed history: the movie tt0000042
+// paused at 42%, tt0000100 watched, and 2 of 4 episodes of the series tt0000200.
 type stubTrakt struct {
 	mu     sync.Mutex
 	calls  map[string]int
@@ -67,7 +67,7 @@ func (s *stubTrakt) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.WriteHeader(http.StatusOK)
-	case "/sync/playback/movies", "/sync/watched/movies":
+	case "/sync/playback/movies", "/sync/watched/movies", "/sync/watched/shows":
 		if fail {
 			w.WriteHeader(http.StatusBadGateway)
 			return
@@ -76,9 +76,12 @@ func (s *stubTrakt) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		if r.URL.Path == "/sync/playback/movies" {
+		switch r.URL.Path {
+		case "/sync/watched/shows":
+			_, _ = w.Write([]byte(`[{"last_watched_at":"2026-10-01T10:00:00.000Z","show":{"ids":{"imdb":"tt0000200","tmdb":200},"aired_episodes":4},"seasons":[{"number":1,"episodes":[{"number":1},{"number":2}]}]}]`))
+		case "/sync/playback/movies":
 			_, _ = w.Write([]byte(`[{"progress":42.0,"paused_at":"2026-11-20T10:00:00.000Z","id":1,"type":"movie","movie":{"ids":{"imdb":"tt0000042","tmdb":42}}}]`))
-		} else {
+		default:
 			_, _ = w.Write([]byte(`[{"plays":1,"last_watched_at":"2026-10-01T10:00:00.000Z","movie":{"ids":{"imdb":"tt0000100","tmdb":100}}}]`))
 		}
 	default:
@@ -250,6 +253,75 @@ func TestAMovieWithNoProgressAndASeriesGetNoBar(t *testing.T) {
 			t.Errorf("%s: a bar-free poster was marked private", path)
 		}
 	}
+}
+
+func TestASeriesPosterCarriesTheOwnersProgress(t *testing.T) {
+	f := newTraktFixture(t, nil)
+	owner := f.get(t, "/poster/tt0000200?type=series&config="+f.id)
+	alias := f.get(t, "/poster/tt0000200?type=series&config="+f.alias)
+	if owner.Code != http.StatusOK || bytes.Equal(owner.Body.Bytes(), alias.Body.Bytes()) {
+		t.Errorf("the owner's series poster has no bar (status %d)", owner.Code)
+	}
+	if poster, _ := stremioPosterURL(t, f, "/stremio/c/"+f.id+"/meta/series/tt0000200.json"); !strings.Contains(poster, "wp=50") {
+		t.Errorf("a half-watched series poster URL %q carries no wp=50", poster)
+	}
+}
+
+// stubMDBList answers only the profile's own key, with tt0000042 paused at 70%.
+func stubMDBList(t *testing.T) *sync.Map {
+	t.Helper()
+	var keys sync.Map
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		keys.Store(r.URL.Query().Get("apikey"), true)
+		switch r.URL.Path {
+		case "/sync/playback":
+			_, _ = w.Write([]byte(`[{"type":"movie","progress":70,"paused_at":"2026-11-20T10:00:00Z","movie":{"ids":{"imdbid":"tt0000042"}}}]`))
+		default:
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	prev := mdblistSyncBase
+	mdblistSyncBase = srv.URL
+	t.Cleanup(func() { mdblistSyncBase = prev })
+	return &keys
+}
+
+func TestMDBListProgressUsesTheProfilesKeyAndNotTrakt(t *testing.T) {
+	keys := stubMDBList(t)
+	f := newTraktFixture(t, func(c *config.Config) { c.TraktClientID = "" })
+	p, err := f.store.Get(f.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Config = json.RawMessage(`{"watchedProgress":true,"watchedSource":"mdblist"}`)
+	if err := f.store.Update(p); err != nil {
+		t.Fatal(err)
+	}
+	if poster, _ := stremioPosterURL(t, f, "/stremio/c/"+f.id+"/meta/movie/tt0000042.json"); strings.Contains(poster, "wp=") {
+		t.Errorf("a profile with no MDBList key got progress: %q", poster)
+	}
+	p.ProviderKeys = map[string]string{provider.KeyMDBList: "owner-key, second-key"}
+	if err := f.store.Update(p); err != nil {
+		t.Fatal(err)
+	}
+	if poster, _ := stremioPosterURL(t, f, "/stremio/c/"+f.id+"/meta/movie/tt0000042.json"); !strings.Contains(poster, "wp=70") {
+		t.Errorf("the poster URL %q carries no wp=70", poster)
+	}
+	owner := f.get(t, "/poster/tt0000042?type=movie&config="+f.id)
+	alias := f.get(t, "/poster/tt0000042?type=movie&config="+f.alias)
+	if bytes.Equal(owner.Body.Bytes(), alias.Body.Bytes()) {
+		t.Error("the owner's poster has no bar")
+	}
+	if f.trakt.total() != 0 {
+		t.Errorf("Trakt was asked %d times", f.trakt.total())
+	}
+	keys.Range(func(k, _ any) bool {
+		if k != "owner-key" {
+			t.Errorf("MDBList was sent the key %q", k)
+		}
+		return true
+	})
 }
 
 func TestATraktFailureRendersThePosterWithoutABar(t *testing.T) {

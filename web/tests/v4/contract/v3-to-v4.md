@@ -2,11 +2,11 @@
 
 Generated from v3-inventory.md by build/mapping.py. **364 of 364 option lines mapped, none unplaced**: 342 the v3 configurator draws, 20 the Go server accepts but v3 never offered (section 9 of the inventory, `exposedInV3: false` in v3-options.json), and 2 new in v4 (the FR-250 artwork controls). The parser also accepts media, silver and community-badge as quality badge styles, but they draw exactly as Tile, so they are not listed.
 
-Changes: API 17, Added 5, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
+Changes: API 17, Added 7, Merged 5, Moved 18, Promoted 1, Renamed 8, Same 310.
 
 186 of them are drawn in the mockups (the HTML carries `data-field` with the v3 name, so a test can grep for it). The rest belong to sections that are mapped but not mocked: Ratings, Scores, Quality and Streaming, Output and Profile.
 
-Watched progress (FR-222, shipped 28 Nov) is the v3 option watchedProgress. Its bar thickness is a fixed renderer value, watchedBarHeight in internal/compose/watched_bar.go, not an option, so it has no row here; v3-options.json lists it under renderConstants.
+Watched progress (FR-222, shipped 28 Nov) is the v3 option watchedProgress. Its default thickness is watchedBarHeight in internal/compose/watched_bar.go, listed under renderConstants in v3-options.json; watchedBarScale sets a percent of it.
 
 v4 sections: Start · Artwork · Ratings · Scores · Badges · Quality and Streaming · Info and Progress · Output · Profile · Install, plus the Preview column and the Dock on every section.
 
@@ -361,8 +361,12 @@ One default differs between the Go parser and the configurator on purpose: the r
 | `artworkSource#kitsu` | 9a. | "Kitsu" | Artwork › Artwork Source (suggested) | Added | Server accepts it and renders it; v3 never offered it. Needs a yes before v4 offers it. |  |
 | `artworkSource#mediux` | 9a. | "MediUX" | Artwork › Artwork Source (suggested) | Added | Server accepts it and renders it; v3 never offered it. Needs a yes before v4 offers it. |  |
 | `qualityBadgesStyle#square` | 9a. | "Square" | Quality and Streaming › Quality Badges › Style (suggested) | Added | Parser accepts it; v3 never offered it. Draws quality badges with square corners. |  |
+| `watchedSource` | 10. | (none) | Info and Progress › Watched Progress | Added | New in v4 (FR-222): read the bar from Trakt or MDBList. |  |
+| `watchedBarColor` | 10. | (none) | Info and Progress › Watched Progress | Added | New in v4 (FR-222): the bar's color, or Auto for contrast with the art. |  |
+| `watchedBarScale` | 10. | (none) | Info and Progress › Watched Progress | Added | New in v4 (FR-222): the bar's thickness. |  |
 | `artworkPicks` | 10. | (none) | Artwork › Chosen Artwork | Added | New in v4 (FR-250): per-title artwork picks saved on the profile. |  |
 | `action:artworkForTitle` | 10. | (none) | Preview › Title › Artwork | Added | New in v4 (FR-250): opens Choose Artwork for the title on preview. |  |
+| `action:copyLandscapePattern` | 10. | (none) | Install | Added | New in v4: copies the landscape art pattern for AIOMetadata. |  |
 | `api:lang` | 9b. | "lang or language" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:tmdbKey` | 9b. | "tmdbKey" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:cb` | 9b. | "cb" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
