@@ -1601,7 +1601,7 @@
  "The gap between rating badges and between their rows. Blank keeps the default.": "Der Abstand zwischen Bewertungsabzeichen und zwischen deren Reihen. Leer lässt den Standard.",
  "The group the genres resolve to, e.g. SCI FI, matching the glyph": "Die Gruppe, zu der die Genres gehören, z. B. SCI FI, passend zum Symbol",
  "The hosted instance is served through Cloudflare, so your requests pass through Cloudflare on their way to XRDB.": "Die gehostete Instanz wird über Cloudflare bereitgestellt, daher laufen deine Anfragen über Cloudflare auf dem Weg zu XRDB.",
- "The info line under the title and your watched progress from Trakt or MDBList.": "Die Infzeile unter dem Titel und dein Wiedergabefortschritt von Trakt oder MDBList.",
+ "The info line under the title and your watched progress from Trakt or MDBList.": "Die Infozeile unter dem Titel und dein Wiedergabefortschritt von Trakt oder MDBList.",
  "The install and the artwork links need a saved config key. Without one they carry no styling, and AIOMetadata falls back to its default art.": "Die Installations- und Artwork-Links benötigen einen gespeicherten Konfigurationsschlüssel. Ohne diesen haben sie kein Styling, und AIOMetadata verwendet die Standardgrafik.",
  "The instance needs a TMDB key for search and shuffle.": "Die Instanz benötigt einen TMDB-Schlüssel für Suche und Zufall.",
  "The key check AIOStreams makes before using XRDB as a poster source.": "Die Schlüsselprüfung, die AIOStreams vor der Nutzung von XRDB als Posterquelle durchführt.",
