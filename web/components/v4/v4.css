@@ -133,6 +133,25 @@
 
 /* ── Start ──────────────────────────────────────────────────────────── */
 .howto { padding: 0 var(--s5) var(--s3); }
+/* Start: tap-to-load tour video. */
+.tour { overflow: hidden; }
+.tour-btn { display: flex; align-items: center; gap: var(--s4); width: 100%; padding: var(--s3); text-align: left; color: var(--ink); font: inherit; cursor: pointer; transition: background-color var(--dur-fade) var(--ease-out); -webkit-tap-highlight-color: transparent; }
+.tour-btn:hover { background: var(--fill-quiet); }
+.tour-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tour-thumb { position: relative; flex: none; width: 112px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--panel); }
+.tour-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; filter: brightness(.7); }
+.tour-play { position: absolute; inset: 0; display: grid; place-items: center; }
+.tour-play svg { width: 28px; height: 28px; padding: 6px; box-sizing: border-box; border-radius: 50%; background: var(--ink); color: var(--on-ink); transition: transform var(--dur-fade) var(--ease-out); }
+.tour-btn:hover .tour-play svg { transform: scale(1.08); }
+.tour-btn:active .tour-play svg { transform: scale(.94); }
+.tour-text { display: grid; gap: 2px; }
+.tour-text b { font-weight: 600; }
+.tour-text small { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tour-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--panel); }
+@media (prefers-reduced-motion: reduce) {
+  .tour-btn, .tour-play svg { transition: none; }
+  .tour-btn:hover .tour-play svg, .tour-btn:active .tour-play svg { transform: none; }
+}
 .howto summary { min-height: 52px; }
 .howto .hint { margin: var(--s3) 0 var(--s2); }
 .howto a { color: var(--ink); }

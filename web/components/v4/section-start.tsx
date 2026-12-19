@@ -1,12 +1,52 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { msg } from '@/lib/i18n-msg';
 import { fetchTemplates, type Template } from '@/lib/api';
 import { BRAND_DISCORD_URL } from '@/lib/brand';
 import type { ConfiguratorState } from '../configurator-state';
 import { Icon } from './icons';
+
+const TOUR_URL = 'https://media.ibbylabs.dev/xrdb/v4-launch-20261219.mp4';
+
+/** A 27-second tour. Nothing downloads until it is tapped. */
+function Tour() {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  // The button that was focused is gone once the video replaces it.
+  useEffect(() => { if (open) video.current?.focus(); }, [open]);
+  if (open && failed) {
+    return (
+      <div className="notice warn" role="status">
+        <span className="ico"><Icon name="i-warn" /></span>
+        <div>
+          <h2>{t('The Video Did Not Load')}</h2>
+          <p><a href={TOUR_URL} target="_blank" rel="noreferrer">{t('Open the video in a new tab')}</a></p>
+        </div>
+      </div>
+    );
+  }
+  if (open) {
+    return (
+      <div className="tour panel">
+        <video ref={video} className="tour-video" src={TOUR_URL} poster="/xrdb-tour.jpg" controls autoPlay playsInline width={1280} height={720} aria-label={t('XRDB tour')} onError={() => setFailed(true)} />
+      </div>
+    );
+  }
+  return (
+    <button type="button" className="tour panel tour-btn" onClick={() => setOpen(true)}>
+      <span className="tour-thumb" aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/xrdb-tour.jpg" alt="" width={640} height={360} loading="lazy" decoding="async" />
+        <span className="tour-play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg></span>
+      </span>
+      <span className="tour-text"><b>{t('See It in Action')}</b><small>{t('Video')} · 0:27</small></span>
+    </button>
+  );
+}
 
 const CATEGORY_LABELS: Record<string, string> = {
   minimal: msg('Minimal'), detailed: msg('Detailed'), cinema: msg('Cinema'), streaming: msg('Streaming'),
@@ -76,6 +116,8 @@ export function StartSection({ s }: { s: ConfiguratorState }) {
   const mod = useModKey();
   return (
     <>
+      <Tour />
+
       <details className="glossary panel howto" open data-field="help:howItWorks">
         <summary>{t('New to XRDB? How This Works')}</summary>
         <ol className="steps-list">
