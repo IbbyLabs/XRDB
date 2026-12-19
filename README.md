@@ -5,6 +5,10 @@ backdrops, thumbnails, and logos, composes rating badges and metadata onto
 them, and serves the result as an image URL — built for Plex, Jellyfin,
 Stremio (via AIOMetadata), and anything else that takes one.
 
+[![XRDB in 27 seconds: templates, the live preview and picking your own artwork. Click to watch.](docs/images/tour.jpg)](https://media.ibbylabs.dev/xrdb/v4-launch-20261217.mp4)
+
+**[Watch XRDB in action](<https://media.ibbylabs.dev/xrdb/v4-launch-20261217.mp4>)** (27 seconds, with sound)
+
 ![Posters rendered by XRDB, with rating, genre, age and quality badges](docs/images/samples.jpg)
 
 Left to right: the Full info, Critics panel, Library quality and Cinematic templates, with Dune: Part Two on a hand-picked MediUX poster. Tarzan shows watch progress from Trakt along the bottom edge, larger below. Watch progress covers movies for now, with series coming soon.
