@@ -85,6 +85,37 @@ func TestAIOMInstallReachesAPrivateInstanceWhenAllowed(t *testing.T) {
 	}
 }
 
+func TestAIOMInstallSetsTheLandscapePatternOnlyWhenSent(t *testing.T) {
+	const kept = "https://mine.example/landscape/{imdb_id}"
+	for sent, want := range map[string]string{"https://xrdb.example/backdrop/{imdb_id}": "https://xrdb.example/backdrop/{imdb_id}", "": kept} {
+		var saved struct {
+			Config map[string]any `json:"config"`
+		}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/api/config/load/") {
+				_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "config": map[string]any{"customLandscapeUrlPattern": kept}})
+				return
+			}
+			if err := json.NewDecoder(r.Body).Decode(&saved); err != nil {
+				t.Error(err)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "installUrl": "https://aiom.example/manifest.json"})
+		}))
+		h := NewHandler("test", nil, nil, nil, nil, config.Config{AIOMAllowPrivate: true})
+		body, _ := json.Marshal(map[string]string{"baseUrl": srv.URL, "userUUID": "u", "password": "p",
+			"posterUrlPattern": "https://xrdb.example/poster/{imdb_id}", "landscapeUrlPattern": sent})
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/aiometadata/install", strings.NewReader(string(body))))
+		srv.Close()
+		if rr.Code != http.StatusOK {
+			t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
+		}
+		if got := saved.Config["customLandscapeUrlPattern"]; got != want {
+			t.Errorf("sent %q: saved landscape pattern %v, want %q", sent, got, want)
+		}
+	}
+}
+
 func TestAIOMUpstreamErrorIsBounded(t *testing.T) {
 	if got := upstreamError("", "fallback"); got != "fallback" {
 		t.Errorf("empty message gave %q", got)

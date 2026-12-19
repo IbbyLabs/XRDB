@@ -21,6 +21,7 @@ var metaOnlyField = map[string]bool{
 // with the profile owner, so the shared config key must not carry it.
 var ownerKeyedField = map[string]bool{
 	"WatchedProgress": true,
+	"WatchedSource":   true,
 }
 
 func TestEveryConfigFieldReachesTheCacheKey(t *testing.T) {

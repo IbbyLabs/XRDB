@@ -35,6 +35,8 @@ export interface TitleArtwork {
   imdbId?: string;
   title: string;
   year?: number;
+  /** The language the title was made in. */
+  originalLanguage?: string;
   choices: ArtworkChoice[];
 }
 

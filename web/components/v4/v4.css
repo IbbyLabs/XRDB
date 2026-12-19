@@ -480,13 +480,15 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .pin-sk { height: 82px; border-radius: var(--r-panel); }
 .pk-filter { margin-top: var(--s2); }
 @media (max-width: 560px) { .pin-row { grid-template-columns: 44px 1fr; } .pin-acts { grid-column: 1 / -1; } .pin-acts .btn { flex: 1; } }
-.pk-sheet { width: min(920px, calc(100% - 32px)); }
+@media (min-width: 761px) { .pk-sheet { width: min(1000px, calc(100% - 32px)); } }
 .pk-find { position: relative; }
 .pk-empty { margin-top: var(--s4); }
 .pk-bar { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; margin: var(--s4) 0 var(--s3); }
 .pk-bar .seg { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .pk-bar .seg::-webkit-scrollbar { display: none; }
 .pk-bar .seg > button { flex: 0 0 auto; white-space: nowrap; }
+.pk-lang { flex: 1 1 260px; min-width: 0; max-width: 100%; }
+.pk-lang select { width: 100%; text-overflow: ellipsis; }
 @media (max-width: 480px) { .pk-bar .seg > button { padding-inline: 8px; font-size: .82rem; } }
 .pk-grid { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 .pk-grid.wide { grid-template-columns: repeat(2, 1fr); }

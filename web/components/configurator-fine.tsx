@@ -269,7 +269,7 @@ function ScoreStopsField({ uid, value, onChange }: {
   );
 }
 
-function ColorField({
+export function ColorField({
   id, label, value, onChange, fallback = '#3355ff', resetLabel,
 }: {
   id: string; label: string; value: string; onChange: (v: string) => void;

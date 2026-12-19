@@ -28,13 +28,15 @@ type ArtworkChoice struct {
 
 // TitleArtwork is what TMDB knows about a title, with every image it holds.
 type TitleArtwork struct {
-	Kind    string          `json:"kind"` // movie|series
-	TMDBID  string          `json:"tmdbId"`
-	IMDbID  string          `json:"imdbId,omitempty"`
-	TVDBID  string          `json:"tvdbId,omitempty"`
-	Title   string          `json:"title"`
-	Year    int             `json:"year,omitempty"`
-	Choices []ArtworkChoice `json:"choices"`
+	Kind   string `json:"kind"` // movie|series
+	TMDBID string `json:"tmdbId"`
+	IMDbID string `json:"imdbId,omitempty"`
+	TVDBID string `json:"tvdbId,omitempty"`
+	Title  string `json:"title"`
+	Year   int    `json:"year,omitempty"`
+	// OriginalLanguage is the language the title was made in.
+	OriginalLanguage string          `json:"originalLanguage,omitempty"`
+	Choices          []ArtworkChoice `json:"choices"`
 }
 
 const tmdbOriginal = tmdbImageBase + "/original"
@@ -51,12 +53,13 @@ func (t *TMDB) ListArtwork(ctx context.Context, kind, id string) (*TitleArtwork,
 		return nil, fmt.Errorf("tmdb: resolve id %q: %w", id, err)
 	}
 	var result struct {
-		Title        string `json:"title"`
-		Name         string `json:"name"`
-		ReleaseDate  string `json:"release_date"`
-		FirstAirDate string `json:"first_air_date"`
-		IMDbID       string `json:"imdb_id"`
-		ExternalIDs  struct {
+		Title            string `json:"title"`
+		Name             string `json:"name"`
+		ReleaseDate      string `json:"release_date"`
+		FirstAirDate     string `json:"first_air_date"`
+		OriginalLanguage string `json:"original_language"`
+		IMDbID           string `json:"imdb_id"`
+		ExternalIDs      struct {
 			IMDbID string `json:"imdb_id"`
 			TVDBID int    `json:"tvdb_id"`
 		} `json:"external_ids"`
@@ -70,7 +73,7 @@ func (t *TMDB) ListArtwork(ctx context.Context, kind, id string) (*TitleArtwork,
 	if err := t.get(ctx, path, &result); err != nil {
 		return nil, err
 	}
-	out := &TitleArtwork{Kind: "movie", TMDBID: tmdbID, Title: result.Title}
+	out := &TitleArtwork{Kind: "movie", TMDBID: tmdbID, Title: result.Title, OriginalLanguage: result.OriginalLanguage}
 	if resolvedType == "tv" {
 		out.Kind = "series"
 		out.Title = result.Name

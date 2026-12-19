@@ -176,6 +176,7 @@ func registerAIOMRoutes(mux *http.ServeMux, allowPrivate bool, trusts ...proxyTr
 			AddonPassword              string `json:"addonPassword"`
 			PosterURLPattern           string `json:"posterUrlPattern"`
 			BackgroundURLPattern       string `json:"backgroundUrlPattern"`
+			LandscapeURLPattern        string `json:"landscapeUrlPattern"`
 			LogoURLPattern             string `json:"logoUrlPattern"`
 			EpisodeThumbnailURLPattern string `json:"episodeThumbnailUrlPattern"`
 		}
@@ -203,7 +204,7 @@ func registerAIOMRoutes(mux *http.ServeMux, allowPrivate bool, trusts ...proxyTr
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "AIOMetadata profile password is required"})
 			return
 		}
-		if req.PosterURLPattern == "" && req.BackgroundURLPattern == "" &&
+		if req.PosterURLPattern == "" && req.BackgroundURLPattern == "" && req.LandscapeURLPattern == "" &&
 			req.LogoURLPattern == "" && req.EpisodeThumbnailURLPattern == "" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "at least one XRDB URL pattern is required"})
 			return
@@ -247,6 +248,10 @@ func registerAIOMRoutes(mux *http.ServeMux, allowPrivate bool, trusts ...proxyTr
 		cfgMap["posterRatingProvider"] = "custom"
 		cfgMap["customPosterUrlPattern"] = req.PosterURLPattern
 		cfgMap["customBackgroundUrlPattern"] = req.BackgroundURLPattern
+		// Configurators older than the field send no landscape pattern.
+		if req.LandscapeURLPattern != "" {
+			cfgMap["customLandscapeUrlPattern"] = req.LandscapeURLPattern
+		}
 		cfgMap["customLogoUrlPattern"] = req.LogoURLPattern
 		cfgMap["customThumbnailUrlPattern"] = req.EpisodeThumbnailURLPattern
 

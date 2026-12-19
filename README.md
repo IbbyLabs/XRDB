@@ -11,7 +11,7 @@ Stremio (via AIOMetadata), and anything else that takes one.
 
 ![Posters rendered by XRDB, with rating, genre, age and quality badges](docs/images/samples.jpg)
 
-Left to right: the Full info, Critics panel, Library quality and Cinematic templates, with Dune: Part Two on a hand-picked MediUX poster. Tarzan shows watch progress from Trakt along the bottom edge, larger below. Watch progress covers movies for now, with series coming soon.
+Left to right: the Full info, Critics panel, Library quality and Cinematic templates, with Dune: Part Two on a hand-picked MediUX poster. Tarzan shows watch progress from Trakt along the bottom edge, larger below. Watch progress covers movies and series, from Trakt or MDBList.
 
 <img src="docs/images/progress.jpg" alt="Tarzan poster with a watch progress bar along the bottom edge" width="300">
 
@@ -161,9 +161,9 @@ instance on that basis.
 
 > XRDB uses Trakt but is not endorsed or certified by Trakt.
 
-Linking Trakt is optional and read-only: XRDB reads a profile owner's watched
-and paused movies to draw progress bars on their own posters, and never writes
-to Trakt. The configurator's `/privacy` page covers what XRDB stores and logs.
+Linking Trakt is optional and read-only: XRDB reads what a profile owner has
+watched and paused to draw progress bars on their own posters, and never writes
+to Trakt. Progress can come from MDBList instead, with the owner's own key. The configurator's `/privacy` page covers what XRDB stores and logs.
 
 Ratings sourced from Rotten Tomatoes, Metacritic, Letterboxd, AlloCiné and
 Filmweb are read from their public pages, as none of them publishes an API.

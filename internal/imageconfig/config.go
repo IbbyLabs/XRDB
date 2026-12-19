@@ -327,11 +327,17 @@ type Config struct {
 	// does not sit beside XRDB's overlaid one. It affects the meta response, not
 	// the rendered image, so it is deliberately absent from the render cache key.
 	HideCinemetaRating bool `json:"hideCinemetaRating,omitempty"`
-	// WatchedProgress draws the owner's Trakt progress along a movie poster's
-	// bottom edge, on requests made with the profile's own id. The bar is keyed
-	// by the render handler beside the owner, not by this config.
+	// WatchedProgress draws the owner's progress through a movie or series along
+	// the poster's bottom edge, on requests made with the profile's own id. The
+	// bar is keyed by the render handler beside the owner, not by this config.
 	WatchedProgress bool `json:"watchedProgress,omitempty"`
-	BackdropLogo    bool `json:"backdropLogo,omitempty"`
+	// WatchedSource is the tracker the progress is read from: trakt|mdblist.
+	WatchedSource string `json:"watchedSource,omitempty"`
+	// WatchedBarColor is the fill, "#RRGGBB"; "" picks white or near black
+	// against the art behind the bar.
+	WatchedBarColor string `json:"watchedBarColor,omitempty"`
+	WatchedBarScale int    `json:"watchedBarScale,omitempty"` // percent of the default bar height; 0 = 100
+	BackdropLogo    bool   `json:"backdropLogo,omitempty"`
 	// The title-logo overlay's box and placement, as percentages. Zero keeps the
 	// built-in look. LogoPos is where the logo's centre sits down the usable
 	// height, so growing the logo does not move it; LogoAnchor "bottom" pins the
@@ -990,6 +996,9 @@ type raw struct {
 	BackdropAsPoster              *bool     `json:"backdropAsPoster"`
 	HideCinemetaRating            *bool     `json:"hideCinemetaRating"`
 	WatchedProgress               *bool     `json:"watchedProgress"`
+	WatchedSource                 *string   `json:"watchedSource"`
+	WatchedBarColor               *string   `json:"watchedBarColor"`
+	WatchedBarScale               *int      `json:"watchedBarScale"`
 	BackdropLogo                  *bool     `json:"backdropLogo"`
 	LogoWidth                     *int      `json:"logoWidth"`
 	LogoHeight                    *int      `json:"logoHeight"`
@@ -1635,6 +1644,15 @@ func Parse(data json.RawMessage) Config {
 	}
 	if r.WatchedProgress != nil {
 		cfg.WatchedProgress = *r.WatchedProgress
+	}
+	if r.WatchedSource != nil {
+		cfg.WatchedSource = normalizeWatchedSource(*r.WatchedSource)
+	}
+	if r.WatchedBarColor != nil && isHexColor(*r.WatchedBarColor) {
+		cfg.WatchedBarColor = strings.TrimSpace(*r.WatchedBarColor)
+	}
+	if r.WatchedBarScale != nil && *r.WatchedBarScale != 0 {
+		cfg.WatchedBarScale = clampInt(*r.WatchedBarScale, 25, 400)
 	}
 	if r.BackdropLogo != nil {
 		cfg.BackdropLogo = *r.BackdropLogo
@@ -2966,6 +2984,8 @@ func CacheKey(cfg Config) string {
 		TrendingRankDay    string        `json:"trendingRankDay,omitempty"`
 		TrendingStyle      TrendingStyle `json:"trendingStyle"`
 		BackdropAsPoster   bool          `json:"backdropAsPoster"`
+		WatchedBarColor    string        `json:"watchedBarColor,omitempty"`
+		WatchedBarScale    int           `json:"watchedBarScale,omitempty"`
 		BackdropLogo       bool          `json:"backdropLogo"`
 		LogoWidth          int           `json:"logoWidth"`
 		LogoHeight         int           `json:"logoHeight"`
@@ -3110,6 +3130,8 @@ func CacheKey(cfg Config) string {
 		TrendingRankBorderOpacity:     cfg.TrendingRankBorderOpacity,
 		TrendingStyle:                 cfg.TrendingStyle,
 		BackdropAsPoster:              cfg.BackdropAsPoster,
+		WatchedBarColor:               cfg.WatchedBarColor,
+		WatchedBarScale:               cfg.WatchedBarScale,
 		BackdropLogo:                  cfg.BackdropLogo,
 		LogoScrimSize:                 cfg.LogoScrimSize,
 		LogoScrimOpacity:              cfg.LogoScrimOpacity,
@@ -3242,6 +3264,14 @@ func normalizeTextPreference(v string) TextPreference {
 		return TextAlternative
 	case "random":
 		return TextRandom
+	}
+	return ""
+}
+
+// normalizeWatchedSource returns "mdblist", or "" for Trakt, the default.
+func normalizeWatchedSource(v string) string {
+	if strings.EqualFold(strings.TrimSpace(v), "mdblist") {
+		return "mdblist"
 	}
 	return ""
 }

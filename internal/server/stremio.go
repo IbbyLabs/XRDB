@@ -242,16 +242,17 @@ func serveStremioMeta(w http.ResponseWriter, r *http.Request, cfg config.Config,
 	})
 }
 
-// watchedStep is the 10% step of the owner's progress through a movie, for
-// the poster URL of an install bound to the profile's own id.
+// watchedStep is the 10% step of the owner's progress through a title, for the
+// poster URL of an install bound to the profile's own id.
 func watchedStep(r *http.Request, cfg config.Config, watch *watchprogress.Service, p *profile.Profile, configKey, mediaType, id string) (int, bool) {
-	if mediaType != "movie" || !ownerRequest(configKey, p, sharedAliasSet(cfg)) {
+	if !ownerRequest(configKey, p, sharedAliasSet(cfg)) {
 		return 0, false
 	}
-	if !imageconfig.ParseSurface(p.Config, "poster").WatchedProgress {
+	poster := imageconfig.ParseSurface(p.Config, "poster")
+	if !poster.WatchedProgress {
 		return 0, false
 	}
-	pct := watch.MoviePercent(r.Context(), p.ID, id, "movie")
+	pct := watch.Percent(r.Context(), watchOwner(p, poster), id, normalizeContentType(mediaType))
 	if pct <= 0 {
 		return 0, false
 	}

@@ -2,8 +2,10 @@
 
 import { useT } from '@/lib/i18n';
 import type { ConfiguratorState } from '../configurator-state';
+import { msg } from '@/lib/i18n-msg';
+import { WATCHED_SOURCES } from '../configurator-types';
 import { useTraktLink } from '../trakt-link';
-import { Card, F, Fine, OnOff, Range, SetRow } from './controls';
+import { Card, Choice, F, Fine, OnOff, Range, SetRow, Well } from './controls';
 import { Icon } from './icons';
 
 function InfoLine() {
@@ -86,14 +88,36 @@ function Trakt({ s, goTo }: { s: ConfiguratorState; goTo: (id: 'profile') => voi
   );
 }
 
+function MDBListProgress({ s, goTo }: { s: ConfiguratorState; goTo: (id: 'profile') => void }) {
+  const t = useT();
+  const p = s.loadedProfile;
+  const saved = p?.keysSet?.includes('mdblist');
+  const text = !p?.hasPassword
+    ? t('Save this config to a profile with a password, then add your MDBList key there.')
+    : saved
+      ? t('Your MDBList key is saved. Bars update within about ten minutes of watching.')
+      : t('Add your own MDBList API key to this profile. The server’s key cannot see what you have watched.');
+  return (
+    <div className="set stack" aria-live="polite">
+      <div><b>{t('MDBList')}</b></div>
+      <p className="hint">{text}</p>
+      {!saved && (
+        <button type="button" className="btn btn-tint start" onClick={() => goTo('profile')}><Icon name="i-user" />{t('Open Profile')}</button>
+      )}
+      <p className="hint"><a href="/privacy">{t('Privacy')}</a></p>
+    </div>
+  );
+}
+
 function WatchedProgress({ s, goTo }: { s: ConfiguratorState; goTo: (id: 'profile') => void }) {
   const t = useT();
   const poster = s.mediaType === 'poster';
+  const source = s.configs.poster.watchedSource;
   return (
     <section className="panel" aria-labelledby="watched-head">
       <div className="card-head">
         <div><h2 id="watched-head">{t('Watched Progress')}<span className="tag">{t('Poster Only')}</span></h2>
-          <p>{t('A bar along the bottom of movie posters, filled to how far you are on Trakt')}</p></div>
+          <p>{t('A bar along the bottom of posters, filled to how far you are through the movie or series')}</p></div>
         <OnOff k="watchedProgress" label={t('Watched Progress')} disabled={!poster} />
       </div>
       <div className="set stack">
@@ -101,7 +125,20 @@ function WatchedProgress({ s, goTo }: { s: ConfiguratorState; goTo: (id: 'profil
           ? t('Only install links that use your profile ID show it; your alias and shared links never do.')
           : t('Switch the preview to Poster to change this.')}</p>
       </div>
-      <Trakt s={s} goTo={goTo} />
+      {poster && (
+        <>
+          <SetRow label={t('Progress From')} layout="inline" hint={t('A series fills by the aired episodes you have watched.')}>
+            <Choice k="watchedSource" label={t('Progress From')} options={WATCHED_SOURCES} />
+          </SetRow>
+          <SetRow label={t('Bar Color')} layout="inline" hint={t('Auto picks white or black, whichever stands out from the artwork.')}>
+            <Well k="watchedBarColor" label={t('Bar Color')} fallback="#ffffff" resetLabel={msg('Auto')} />
+          </SetRow>
+          <SetRow label={t('Bar Thickness (%)')}>
+            <Range k="watchedBarScale" label={t('Watched Bar Thickness (%)')} min={25} max={400} placeholder="100" />
+          </SetRow>
+        </>
+      )}
+      {source === 'mdblist' ? <MDBListProgress s={s} goTo={goTo} /> : <Trakt s={s} goTo={goTo} />}
     </section>
   );
 }

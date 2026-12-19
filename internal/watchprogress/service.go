@@ -2,9 +2,13 @@ package watchprogress
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -13,14 +17,22 @@ import (
 )
 
 const (
-	defaultCacheTTL     = 5 * time.Minute
-	defaultFailureTTL   = time.Minute
-	defaultFetchTimeout = 6 * time.Second
+	defaultCacheTTL = 5 * time.Minute
+	// mdblistCacheTTL keeps an owner inside MDBList's free daily allowance.
+	mdblistCacheTTL   = 10 * time.Minute
+	defaultFailureTTL = time.Minute
+	// defaultWaitTimeout is how long renders wait for a read, counted from its start.
+	defaultWaitTimeout = 6 * time.Second
+	// readTimeout bounds a whole read, every page of it.
+	readTimeout = 90 * time.Second
+	// fullReadEvery is how long an unchanged activity stamp can stand in for a
+	// full read. Episodes air without moving the stamp.
+	fullReadEvery = 6 * time.Hour
 	// refreshMargin is how long before expiry a token is renewed. Trakt access
 	// tokens last 7 days.
 	refreshMargin = 24 * time.Hour
-	// staleWindow is how long the last map read from Trakt keeps being served
-	// while Trakt is failing.
+	// staleWindow is how long the last map read keeps being served while the
+	// tracker is failing.
 	staleWindow = 6 * time.Hour
 	// minPollInterval is the floor between device-token polls for one profile.
 	minPollInterval = 5 * time.Second
@@ -47,13 +59,46 @@ type Options struct {
 	CacheTTL     time.Duration
 	FailureTTL   time.Duration
 	FetchTimeout time.Duration
+	MDBListBase  string
 	Now          func() time.Time
 }
 
-// Service reads owners' movie progress from Trakt and keeps each owner's map
+// Source is the tracker an owner's progress is read from.
+type Source string
+
+const (
+	SourceTrakt   Source = "trakt"
+	SourceMDBList Source = "mdblist"
+)
+
+// Owner is whose progress to read, and from where.
+type Owner struct {
+	ProfileID  string
+	Source     Source
+	MDBListKey string
+}
+
+// cacheKey separates sources and MDBList keys, so changing either starts afresh.
+func (o Owner) cacheKey() string {
+	if o.Source != SourceMDBList {
+		return o.ProfileID
+	}
+	sum := sha256.Sum256([]byte("mdblist|" + o.MDBListKey))
+	return o.ProfileID + "|mdblist|" + hex.EncodeToString(sum[:8])
+}
+
+func (o Owner) sourceName() string {
+	if o.Source == SourceMDBList {
+		return "MDBList"
+	}
+	return "Trakt"
+}
+
+// Service reads owners' progress from their tracker and keeps each owner's map
 // for a few minutes, so a page of posters costs one read.
 type Service struct {
 	client       *TraktClient
+	mdblist      *MDBListClient
 	store        TokenStore
 	log          *slog.Logger
 	cacheTTL     time.Duration
@@ -74,34 +119,52 @@ type entry struct {
 	until   time.Time
 	loaded  bool
 	loading chan struct{}
-	// good is the last map Trakt answered with, served through a failure
+	started time.Time // when the read under way began
+	// good is the last map the tracker answered with, served through a failure
 	// until staleWindow after goodAt.
 	good    Map
 	goodAt  time.Time
 	hasGood bool
+	// showsAt is when the tracker last answered for series.
+	showsAt time.Time
+	// stamp is the activity good was read at, and fullAt when it was read whole.
+	stamp  string
+	fullAt time.Time
 }
 
-// outcome is what a read from Trakt established.
+// outcome is what a read established.
 type outcome int
 
 const (
 	fetchOK     outcome = iota // the map is current
-	fetchGone                  // no link, or Trakt refused the refresh token
+	fetchGone                  // no link, or the tracker refused the credential
 	fetchFailed                // the read failed; the last good map still stands
 )
+
+// reading is the result of one fetch.
+type reading struct {
+	m       Map
+	ttl     time.Duration
+	outcome outcome
+	err     error
+	stamp   string
+	fullAt  time.Time
+	showsAt time.Time
+}
 
 // New builds a Service. It is usable whatever the options; Available says
 // whether it can do anything.
 func New(store TokenStore, o Options) *Service {
 	httpClient := o.HTTP
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 10 * time.Second}
+		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}
 	s := &Service{
 		client: &TraktClient{
 			ClientID: o.ClientID, ClientSecret: o.ClientSecret, RedirectURI: o.RedirectURI,
 			APIBase: o.APIBase, AuthBase: o.AuthBase, UserAgent: o.UserAgent, HTTP: httpClient,
 		},
+		mdblist:      &MDBListClient{APIBase: o.MDBListBase, UserAgent: o.UserAgent, HTTP: httpClient},
 		store:        store,
 		log:          o.Logger,
 		cacheTTL:     o.CacheTTL,
@@ -121,7 +184,7 @@ func New(store TokenStore, o Options) *Service {
 		s.failureTTL = defaultFailureTTL
 	}
 	if s.fetchTimeout <= 0 {
-		s.fetchTimeout = defaultFetchTimeout
+		s.fetchTimeout = defaultWaitTimeout
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -134,98 +197,158 @@ func (s *Service) Available() bool {
 	return s != nil && s.client.ClientID != "" && s.store != nil && s.store.CanStoreSecrets()
 }
 
-// MoviePercent is how far the owner of profileID is through the movie mediaID,
-// 0 when unknown, not a movie, or Trakt could not be read.
-func (s *Service) MoviePercent(ctx context.Context, profileID, mediaID, contentType string) int {
-	if !s.Available() || profileID == "" || !MovieIDKnown(mediaID, contentType) {
-		return 0
+// canRead reports whether o names a source this server can ask.
+func (s *Service) canRead(o Owner) bool {
+	if s == nil || o.ProfileID == "" {
+		return false
 	}
-	return s.progressFor(ctx, profileID).Movie(mediaID, contentType)
+	if o.Source == SourceMDBList {
+		return o.MDBListKey != ""
+	}
+	return s.Available()
 }
 
-// Invalidate drops the cached map for a profile, including one being read.
+// Percent is how far the owner is through the movie or series mediaID, 0 when
+// unknown or when their tracker could not be read.
+func (s *Service) Percent(ctx context.Context, o Owner, mediaID, contentType string) int {
+	if !s.canRead(o) || !IDKnown(mediaID, contentType) {
+		return 0
+	}
+	return s.progressFor(ctx, o).Percent(mediaID, contentType)
+}
+
+// Invalidate drops the Trakt map cached for a profile, including one being read.
 func (s *Service) Invalidate(profileID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.entries, profileID)
 }
 
-func (s *Service) progressFor(ctx context.Context, profileID string) Map {
+// standing is the map an entry can still serve while a read runs.
+func (e *entry) standing(now time.Time) Map {
+	if !e.loaded || (e.hasGood && now.Sub(e.goodAt) > staleWindow) {
+		return Map{}
+	}
+	return e.m
+}
+
+// standingShows is the series progress still young enough to serve.
+func (e *entry) standingShows(now time.Time) titles {
+	if now.Sub(e.showsAt) > staleWindow {
+		return titles{}
+	}
+	return e.good.shows
+}
+
+func (s *Service) progressFor(ctx context.Context, o Owner) Map {
+	key := o.cacheKey()
 	s.mu.Lock()
-	e := s.entries[profileID]
+	e := s.entries[key]
 	now := s.now()
 	if e != nil && e.loaded && (now.Before(e.until) || e.loading != nil) {
 		// Fresh, or being refreshed: the last map stands until the new one lands.
 		m := e.m
+		if e.loading != nil {
+			m = e.standing(now)
+		}
 		s.mu.Unlock()
 		return m
-	}
-	if e != nil && e.loading != nil {
-		ch := e.loading
-		s.mu.Unlock()
-		select {
-		case <-ch:
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			if e := s.entries[profileID]; e != nil {
-				return e.m
-			}
-			return Map{}
-		case <-ctx.Done():
-			return Map{}
-		}
 	}
 	if e == nil {
 		s.pruneLocked(now)
 		e = &entry{}
-		s.entries[profileID] = e
+		s.entries[key] = e
 	}
-	ch := make(chan struct{})
-	e.loading = ch
+	if e.loading == nil {
+		e.loading, e.started = make(chan struct{}), now
+		go s.load(context.WithoutCancel(ctx), o, key, e, *e)
+	}
+	ch := e.loading
+	left := s.fetchTimeout - now.Sub(e.started)
 	s.mu.Unlock()
 
-	fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.fetchTimeout)
-	m, ttl, result, err := s.fetch(fetchCtx, profileID)
-	cancel()
-
+	wait := time.NewTimer(max(left, 0))
+	defer wait.Stop()
+	select {
+	case <-ch:
+	case <-ctx.Done():
+	case <-wait.C:
+	}
 	s.mu.Lock()
-	if s.entries[profileID] != e {
+	defer s.mu.Unlock()
+	if s.entries[key] != e {
 		// Unlinked or relinked while this read ran; its answer is not wanted.
-		e.loading = nil
-		close(ch)
-		s.mu.Unlock()
 		return Map{}
 	}
-	now = s.now()
+	if e.loading != nil {
+		return e.standing(s.now())
+	}
+	return e.m
+}
+
+// load reads o's progress into e. prev is e as it was when the read started.
+func (s *Service) load(ctx context.Context, o Owner, key string, e *entry, prev entry) {
+	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	res := s.fetchRecovered(readCtx, o, prev)
+
+	s.mu.Lock()
+	ch := e.loading
+	e.loading = nil
+	defer close(ch)
+	if s.entries[key] != e {
+		s.mu.Unlock()
+		return
+	}
+	now := s.now()
 	kept, staleFor := false, time.Duration(0)
-	switch result {
+	switch res.outcome {
 	case fetchOK:
-		e.good, e.goodAt, e.hasGood = m, now, true
+		e.good, e.goodAt, e.hasGood = res.m, now, true
+		e.stamp, e.fullAt, e.showsAt = res.stamp, res.fullAt, res.showsAt
 	case fetchGone:
-		e.good, e.hasGood = Map{}, false
+		e.good, e.hasGood, e.stamp = Map{}, false, ""
 	case fetchFailed:
 		staleFor = now.Sub(e.goodAt)
 		if e.hasGood && staleFor <= staleWindow {
-			m, kept = e.good, true
+			e.good.shows = e.standingShows(now)
+			res.m, kept = e.good, true
 		} else {
-			e.good, e.hasGood = Map{}, false
+			e.good, e.hasGood, e.stamp = Map{}, false, ""
 		}
 	}
-	e.m, e.loaded, e.until, e.loading = m, true, now.Add(ttl), nil
-	close(ch)
+	e.m, e.loaded, e.until = res.m, true, now.Add(res.ttl)
 	s.mu.Unlock()
 
-	if result == fetchFailed {
-		if kept {
-			s.log.WarnContext(ctx, "Could not read watched progress from Trakt; serving the last progress it returned",
-				"id", logging.RequestID(ctx), "profile_id", profileID, "error", err,
-				"retry_in_s", int(ttl.Seconds()), "stale_s", int(staleFor.Seconds()))
-		} else {
-			s.log.WarnContext(ctx, "Could not read watched progress from Trakt; posters show no bar until it answers",
-				"id", logging.RequestID(ctx), "profile_id", profileID, "error", err, "retry_in_s", int(ttl.Seconds()))
-		}
+	if res.err == nil {
+		return
 	}
-	return m
+	attrs := []any{"id", logging.RequestID(ctx), "profile_id", o.ProfileID, "source", string(o.Source),
+		"error", res.err, "retry_in_s", int(res.ttl.Seconds())}
+	switch {
+	case res.outcome == fetchOK:
+		s.log.WarnContext(ctx, "Could not read series progress from "+o.sourceName()+"; movies are up to date", attrs...)
+	case kept:
+		s.log.WarnContext(ctx, "Could not read watched progress from "+o.sourceName()+"; serving the last progress it returned",
+			append(attrs, "stale_s", int(staleFor.Seconds()))...)
+	case errors.Is(res.err, ErrKeyRefused):
+		s.log.WarnContext(ctx, "MDBList refused a profile's API key, so its posters show no bar", attrs...)
+	case res.outcome == fetchFailed:
+		s.log.WarnContext(ctx, "Could not read watched progress from "+o.sourceName()+"; posters show no bar until it answers", attrs...)
+	}
+}
+
+// fetchRecovered is fetch with a panic turned into a failed read. The read has
+// its own goroutine, so nothing above it would recover one.
+func (s *Service) fetchRecovered(ctx context.Context, o Owner, prev entry) (res reading) {
+	defer func() {
+		if v := recover(); v != nil {
+			s.log.ErrorContext(ctx, "Recovered from a panic while reading watched progress from "+o.sourceName(),
+				"id", logging.RequestID(ctx), "profile_id", o.ProfileID, "panic", fmt.Sprint(v), "stack", string(debug.Stack()))
+			res = s.failed(fmt.Errorf("panic while reading watched progress: %v", v))
+		}
+	}()
+	return s.fetch(ctx, o, prev)
 }
 
 func (s *Service) pruneLocked(now time.Time) {
@@ -239,48 +362,118 @@ func (s *Service) pruneLocked(now time.Time) {
 	}
 }
 
+// tracker is one owner's account at one service, credentials included.
+type tracker struct {
+	activity func(context.Context) (string, error)
+	movies   func(context.Context) (titles, int, error)
+	shows    func(context.Context) (titles, int, error)
+	ttl      time.Duration
+}
+
 // fetch reads the owner's map and says how long to keep it. A failure is kept
 // for the failure window, so a page of posters during an outage makes one
 // attempt and logs one warning.
-func (s *Service) fetch(ctx context.Context, profileID string) (Map, time.Duration, outcome, error) {
-	auth, err := s.store.TraktAuth(profileID)
+func (s *Service) fetch(ctx context.Context, o Owner, prev entry) reading {
+	if o.Source == SourceMDBList {
+		res, err := s.read(ctx, o, prev, tracker{
+			activity: func(ctx context.Context) (string, error) { return s.mdblist.Activity(ctx, o.MDBListKey) },
+			movies:   func(ctx context.Context) (titles, int, error) { return s.mdblist.Movies(ctx, o.MDBListKey) },
+			shows:    func(ctx context.Context) (titles, int, error) { return s.mdblist.Shows(ctx, o.MDBListKey) },
+			ttl:      max(s.cacheTTL, mdblistCacheTTL),
+		})
+		if err != nil {
+			return s.failed(err)
+		}
+		return res
+	}
+	auth, err := s.store.TraktAuth(o.ProfileID)
 	if err != nil {
-		return Map{}, s.failureTTL, fetchFailed, err
+		return reading{ttl: s.failureTTL, outcome: fetchFailed, err: err}
 	}
 	if !auth.Linked() {
-		return Map{}, s.cacheTTL, fetchGone, nil
+		return reading{ttl: s.cacheTTL, outcome: fetchGone}
 	}
-	auth, err = s.freshAuth(ctx, profileID, auth, false)
-	if err != nil {
+	if auth, err = s.freshAuth(ctx, o.ProfileID, auth, false); err != nil {
 		return s.failed(err)
 	}
-	m, err := s.client.MovieProgress(ctx, auth.AccessToken)
+	res, err := s.read(ctx, o, prev, s.traktTracker(auth.AccessToken))
 	if errors.Is(err, ErrUnauthorized) {
-		if auth, err = s.freshAuth(ctx, profileID, auth, true); err == nil {
-			m, err = s.client.MovieProgress(ctx, auth.AccessToken)
+		if auth, err = s.freshAuth(ctx, o.ProfileID, auth, true); err == nil {
+			res, err = s.read(ctx, o, prev, s.traktTracker(auth.AccessToken))
 		}
 	}
 	if err != nil {
 		return s.failed(err)
 	}
-	s.log.DebugContext(ctx, "Read watched progress from Trakt",
-		"id", logging.RequestID(ctx), "profile_id", profileID, "movies", m.Len())
-	return m, s.cacheTTL, fetchOK, nil
+	return res
 }
 
-// failed classifies a failed read. Only a refused refresh token ends the
-// link's progress; anything else is retried after the failure window, or
-// Trakt's Retry-After when longer.
-func (s *Service) failed(err error) (Map, time.Duration, outcome, error) {
-	if errors.Is(err, ErrInvalidGrant) {
-		return Map{}, s.failureTTL, fetchGone, err
+func (s *Service) traktTracker(token string) tracker {
+	return tracker{
+		activity: func(ctx context.Context) (string, error) { return s.client.Activity(ctx, token) },
+		movies:   func(ctx context.Context) (titles, int, error) { return s.client.Movies(ctx, token) },
+		shows:    func(ctx context.Context) (titles, int, error) { return s.client.Shows(ctx, token) },
+		ttl:      s.cacheTTL,
 	}
-	wait := s.failureTTL
+}
+
+// read asks t for what changed since prev. A failure reading series alone keeps
+// the movies just read and the series prev had.
+func (s *Service) read(ctx context.Context, o Owner, prev entry, t tracker) (reading, error) {
+	stamp, err := t.activity(ctx)
+	if err != nil {
+		if refused(err) || ctx.Err() != nil {
+			return reading{}, err
+		}
+		s.log.DebugContext(ctx, "Could not read recent activity from "+o.sourceName()+"; reading the full history",
+			"id", logging.RequestID(ctx), "profile_id", o.ProfileID, "error", err)
+		stamp = ""
+	}
+	if stamp != "" && prev.hasGood && prev.stamp == stamp && s.now().Sub(prev.fullAt) < fullReadEvery {
+		return reading{m: prev.good, ttl: t.ttl, stamp: stamp, fullAt: prev.fullAt, showsAt: s.now()}, nil
+	}
+	movies, nMovies, err := t.movies(ctx)
+	if err != nil {
+		return reading{}, err
+	}
+	shows, nShows, err := t.shows(ctx)
+	if err != nil {
+		if errors.Is(err, ErrUnauthorized) || errors.Is(err, ErrKeyRefused) {
+			return reading{}, err
+		}
+		return reading{m: Map{movies: movies, shows: prev.standingShows(s.now())}, ttl: s.retryIn(err), err: err, showsAt: prev.showsAt}, nil
+	}
+	s.log.DebugContext(ctx, "Read watched progress from "+o.sourceName(),
+		"id", logging.RequestID(ctx), "profile_id", o.ProfileID, "movies", nMovies, "series", nShows)
+	now := s.now()
+	return reading{m: Map{movies: movies, shows: shows}, ttl: t.ttl, stamp: stamp, fullAt: now, showsAt: now}, nil
+}
+
+// refused reports an answer that asking again at once would repeat.
+func refused(err error) bool {
 	var rl *RateLimitedError
-	if errors.As(err, &rl) && rl.RetryAfter > wait {
-		wait = rl.RetryAfter
+	return errors.Is(err, ErrUnauthorized) || errors.Is(err, ErrKeyRefused) || errors.As(err, &rl)
+}
+
+// retryIn is the failure window, or the tracker's Retry-After when longer.
+func (s *Service) retryIn(err error) time.Duration {
+	var rl *RateLimitedError
+	if errors.As(err, &rl) && rl.RetryAfter > s.failureTTL {
+		return rl.RetryAfter
 	}
-	return Map{}, wait, fetchFailed, err
+	return s.failureTTL
+}
+
+// failed classifies a failed read. Only a refused credential ends the owner's
+// progress; anything else is retried.
+func (s *Service) failed(err error) reading {
+	if errors.Is(err, ErrKeyRefused) {
+		return reading{ttl: mdblistCacheTTL, outcome: fetchGone, err: err}
+	}
+	if errors.Is(err, ErrInvalidGrant) {
+		return reading{ttl: s.failureTTL, outcome: fetchGone, err: err}
+	}
+	return reading{ttl: s.retryIn(err), outcome: fetchFailed, err: err}
 }
 
 // refreshDue reports whether a token is close enough to expiry to renew: within

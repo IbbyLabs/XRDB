@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,6 +16,8 @@ import (
 
 	"xrdb_rewrite/internal/profile"
 )
+
+var traktOwner = Owner{ProfileID: "owner", Source: SourceTrakt}
 
 type memStore struct {
 	mu    sync.Mutex
@@ -59,9 +62,14 @@ type fakeTrakt struct {
 	refreshOK  bool
 	playback   string
 	watched    string
-	lastBody   map[string]string
-	seq        int
-	syncDelay  time.Duration
+	// watchedPages, when set, is served a page at a time instead of watched.
+	watchedPages []string
+	shows        string
+	showsStatus  int
+	activity     string
+	lastBody     map[string]string
+	seq          int
+	syncDelay    time.Duration
 }
 
 func newFakeTrakt(t *testing.T) (*fakeTrakt, *httptest.Server) {
@@ -70,6 +78,9 @@ func newFakeTrakt(t *testing.T) (*fakeTrakt, *httptest.Server) {
 		syncStatus: http.StatusOK, refreshOK: true,
 		playback: `[{"progress":42.7,"paused_at":"2026-11-20T10:00:00.000Z","id":1,"type":"movie","movie":{"ids":{"trakt":1,"imdb":"tt0000042","tmdb":42}}}]`,
 		watched:  `[{"plays":1,"last_watched_at":"2026-10-01T10:00:00.000Z","last_updated_at":"2026-10-01T10:00:00.000Z","movie":{"ids":{"trakt":2,"imdb":"tt0000100","tmdb":100}}}]`,
+		shows: `[{"last_watched_at":"2026-10-01T10:00:00.000Z","show":{"ids":{"imdb":"tt0000200","tmdb":200,"tvdb":2000},"aired_episodes":4},
+			"seasons":[{"number":0,"episodes":[{"number":1,"last_watched_at":"2026-10-01T10:00:00.000Z"}]},{"number":1,"episodes":[{"number":1,"last_watched_at":"2026-10-01T10:00:00.000Z"}]}]}]`,
+		showsStatus: http.StatusOK,
 	}
 	srv := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(srv.Close)
@@ -135,7 +146,7 @@ func (f *fakeTrakt) serve(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"access_token": na, "refresh_token": nr, "expires_in": 604800, "created_at": time.Now().Unix(), "token_type": "bearer", "scope": "public"})
 	case "/oauth/revoke":
 		w.WriteHeader(http.StatusOK)
-	case "/sync/playback/movies", "/sync/watched/movies":
+	case "/sync/playback/movies", "/sync/watched/movies", "/sync/watched/shows", "/sync/last_activities":
 		if f.syncDelay > 0 {
 			time.Sleep(f.syncDelay)
 		}
@@ -152,10 +163,35 @@ func (f *fakeTrakt) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(status)
 			return
 		}
-		if r.URL.Path == "/sync/playback/movies" {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		switch r.URL.Path {
+		case "/sync/playback/movies":
 			_, _ = w.Write([]byte(f.playback))
-		} else {
-			_, _ = w.Write([]byte(f.watched))
+		case "/sync/watched/shows":
+			if r.URL.Query().Get("extended") != "progress" {
+				f.t.Error("series were asked for without their season progress")
+			}
+			w.WriteHeader(f.showsStatus)
+			_, _ = w.Write([]byte(f.shows))
+		case "/sync/last_activities":
+			if f.activity == "" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			_, _ = w.Write([]byte(f.activity))
+		default:
+			if len(f.watchedPages) == 0 {
+				_, _ = w.Write([]byte(f.watched))
+				return
+			}
+			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+			w.Header().Set("X-Pagination-Page-Count", strconv.Itoa(len(f.watchedPages)))
+			if page < 1 || page > len(f.watchedPages) {
+				_, _ = w.Write([]byte("[]"))
+				return
+			}
+			_, _ = w.Write([]byte(f.watchedPages[page-1]))
 		}
 	default:
 		http.NotFound(w, r)
@@ -227,36 +263,50 @@ func TestStepRoundsDownToTensAndKeepsTheEnds(t *testing.T) {
 	}
 }
 
-func TestProgressIsLookedUpForMoviesOnly(t *testing.T) {
-	b := newMapBuilder()
-	b.add(traktMovieIDs{IMDb: "tt1", TMDB: 7}, 55, time.Now())
-	m := b.m
+func TestProgressIsLookedUpByEveryIDForm(t *testing.T) {
+	movies, shows := newTitleBuilder(), newTitleBuilder()
+	movies.add(titleIDs{IMDb: "tt1", TMDB: 7}, 55, time.Now())
+	shows.add(titleIDs{IMDb: "tt2", TMDB: 7, TVDB: 9}, 30, time.Now())
+	m := Map{movies: movies.t, shows: shows.t}
 	cases := []struct {
 		id, ct string
 		want   int
 	}{
 		{"tt1", "", 55}, {"tt1", "movie", 55}, {"tt1", "series", 0},
-		{"tmdb:movie:7", "", 55}, {"tmdb:7", "movie", 55}, {"tmdb:7", "", 0},
-		{"tmdb:tv:7", "", 0}, {"tt2", "", 0}, {"kitsu:7", "movie", 0},
+		{"tt2", "", 30}, {"tt2", "series", 30}, {"tt2", "movie", 0},
+		{"tmdb:movie:7", "", 55}, {"tmdb:7", "movie", 55}, {"tmdb:7", "", 0}, {"tmdb:7", "series", 30},
+		{"tmdb:tv:7", "", 30}, {"tmdb:series:7", "", 30}, {"tmdb:tv:7", "movie", 0}, {"tmdb:movie:7", "series", 0},
+		{"tvdb:9", "", 30}, {"tvdb:9", "movie", 0}, {"tt3", "", 0}, {"kitsu:7", "movie", 0}, {"tmdb:tv:x", "", 0},
 	}
 	for _, c := range cases {
-		if got := m.Movie(c.id, c.ct); got != c.want {
-			t.Errorf("Movie(%q, %q) = %d, want %d", c.id, c.ct, got, c.want)
+		if got := m.Percent(c.id, c.ct); got != c.want {
+			t.Errorf("Percent(%q, %q) = %d, want %d", c.id, c.ct, got, c.want)
+		}
+	}
+}
+
+func TestSeriesPercentKeepsItsEnds(t *testing.T) {
+	for _, c := range []struct{ watched, aired, want int }{
+		{0, 10, 0}, {1, 1000, 1}, {5, 10, 50}, {199, 200, 99}, {10, 10, 100}, {12, 10, 100}, {3, 0, 0},
+	} {
+		if got := seriesPercent(c.watched, c.aired); got != c.want {
+			t.Errorf("seriesPercent(%d, %d) = %d, want %d", c.watched, c.aired, got, c.want)
 		}
 	}
 }
 
 func TestAPauseAfterTheLastWatchIsARewatch(t *testing.T) {
 	watchedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	b := newMapBuilder()
-	b.add(traktMovieIDs{IMDb: "tt1"}, 100, watchedAt)
-	b.add(traktMovieIDs{IMDb: "tt1"}, 30, watchedAt.Add(time.Hour))
-	b.add(traktMovieIDs{IMDb: "tt2"}, 100, watchedAt)
-	b.add(traktMovieIDs{IMDb: "tt2"}, 30, watchedAt.Add(-time.Hour))
-	if got := b.m.Movie("tt1", ""); got != 30 {
+	b := newTitleBuilder()
+	b.add(titleIDs{IMDb: "tt1"}, 100, watchedAt)
+	b.add(titleIDs{IMDb: "tt1"}, 30, watchedAt.Add(time.Hour))
+	b.add(titleIDs{IMDb: "tt2"}, 100, watchedAt)
+	b.add(titleIDs{IMDb: "tt2"}, 30, watchedAt.Add(-time.Hour))
+	m := Map{movies: b.t}
+	if got := m.Percent("tt1", ""); got != 30 {
 		t.Errorf("a newer pause reads %d, want 30", got)
 	}
-	if got := b.m.Movie("tt2", ""); got != 100 {
+	if got := m.Percent("tt2", ""); got != 100 {
 		t.Errorf("an older pause reads %d, want the full watch", got)
 	}
 }
@@ -272,10 +322,10 @@ func TestAPageOfPostersMakesOneTraktRead(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if s.MoviePercent(context.Background(), "owner", "tt0000042", "movie") == 42 {
+			if s.Percent(context.Background(), traktOwner, "tt0000042", "movie") == 42 {
 				sawPaused.Add(1)
 			}
-			if s.MoviePercent(context.Background(), "owner", "tmdb:movie:100", "") == 100 {
+			if s.Percent(context.Background(), traktOwner, "tmdb:movie:100", "") == 100 {
 				sawWatched.Add(1)
 			}
 		}()
@@ -292,14 +342,14 @@ func TestAPageOfPostersMakesOneTraktRead(t *testing.T) {
 func TestTheProgressMapIsReadAgainAfterItsWindow(t *testing.T) {
 	f, srv := newFakeTrakt(t)
 	s, c, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	c.advance(defaultCacheTTL - time.Second)
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	if n := f.count("/sync/playback/movies"); n != 1 {
 		t.Fatalf("read %d times inside the window, want 1", n)
 	}
 	c.advance(2 * time.Second)
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	if n := f.count("/sync/playback/movies"); n != 2 {
 		t.Errorf("read %d times after the window, want 2", n)
 	}
@@ -310,7 +360,7 @@ func TestATraktFailureDrawsNoBarWarnsOnceAndLeaksNoToken(t *testing.T) {
 	f.syncStatus = http.StatusServiceUnavailable
 	s, c, logs := newTestService(t, srv, linkedStore(7*24*time.Hour))
 	for i := 0; i < 5; i++ {
-		if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 0 {
+		if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 0 {
 			t.Fatalf("a failed read gave %d, want 0", got)
 		}
 	}
@@ -328,8 +378,8 @@ func TestATraktFailureDrawsNoBarWarnsOnceAndLeaksNoToken(t *testing.T) {
 	f.mu.Lock()
 	f.syncStatus = http.StatusOK
 	f.mu.Unlock()
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 42 {
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 42 {
 		t.Errorf("after recovery got %d, want 42", got)
 	}
 }
@@ -338,11 +388,11 @@ func TestARateLimitIsWaitedOutForItsRetryAfter(t *testing.T) {
 	f, srv := newFakeTrakt(t)
 	f.syncStatus = http.StatusTooManyRequests
 	s, c, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	c.advance(90 * time.Second)
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
-	if n := f.count("/sync/playback/movies"); n != 1 {
-		t.Errorf("asked again %d times inside Retry-After", n-1)
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
+	if n := f.count("/sync/last_activities") + f.count("/sync/playback/movies"); n != 1 {
+		t.Errorf("made %d requests inside Retry-After, want the first alone", n)
 	}
 }
 
@@ -350,7 +400,7 @@ func TestATokenNearExpiryIsRefreshedAndStored(t *testing.T) {
 	f, srv := newFakeTrakt(t)
 	st := linkedStore(time.Hour)
 	s, _, logs := newTestService(t, srv, st)
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 42 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 42 {
 		t.Fatalf("got %d, want 42", got)
 	}
 	if n := f.count("/oauth/token"); n != 1 {
@@ -373,7 +423,7 @@ func TestARevokedAccessTokenIsRefreshedOnce(t *testing.T) {
 	st := linkedStore(7 * 24 * time.Hour)
 	f.tokens = map[string]string{"access-0": "refresh-1"} // access-1 no longer works
 	s, _, _ := newTestService(t, srv, st)
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 42 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 42 {
 		t.Fatalf("got %d, want 42", got)
 	}
 	if n := f.count("/oauth/token"); n != 1 {
@@ -386,7 +436,7 @@ func TestARefusedRefreshTokenAsksTheOwnerToLinkAgain(t *testing.T) {
 	f.refreshOK = false
 	st := linkedStore(time.Hour)
 	s, _, _ := newTestService(t, srv, st)
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 0 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 0 {
 		t.Fatalf("got %d, want 0", got)
 	}
 	stored, _ := st.TraktAuth("owner")
@@ -434,7 +484,7 @@ func TestTheDeviceFlowLinksAProfile(t *testing.T) {
 	if !stored.Linked() || stored.DeviceCode != "" {
 		t.Errorf("stored link %+v", stored)
 	}
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 42 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 42 {
 		t.Errorf("a freshly linked profile reads %d, want 42", got)
 	}
 }
@@ -467,7 +517,7 @@ func TestUnlinkingRevokesAndForgets(t *testing.T) {
 	f, srv := newFakeTrakt(t)
 	st := linkedStore(7 * 24 * time.Hour)
 	s, _, _ := newTestService(t, srv, st)
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	if err := s.Unlink(context.Background(), "owner"); err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +527,7 @@ func TestUnlinkingRevokesAndForgets(t *testing.T) {
 	if a, _ := st.TraktAuth("owner"); a != nil {
 		t.Errorf("the link survived: %+v", a)
 	}
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 0 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 0 {
 		t.Errorf("an unlinked profile still reads %d", got)
 	}
 }
@@ -488,7 +538,7 @@ func TestNoClientIDMeansNoTraktCalls(t *testing.T) {
 	if s.Available() {
 		t.Fatal("a service with no client id says it is available")
 	}
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 0 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 0 {
 		t.Errorf("got %d", got)
 	}
 	if n := f.count("/sync/playback/movies"); n != 0 {
@@ -518,18 +568,18 @@ func TestATransientFailureKeepsServingTheLastMap(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f, srv := newFakeTrakt(t)
 			s, c, logs := newTestService(t, srv, linkedStore(7*24*time.Hour))
-			if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 42 {
+			if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 42 {
 				t.Fatalf("first read gave %d, want 42", got)
 			}
 			tc.failure(f, srv)
 			c.advance(defaultCacheTTL + time.Second)
 			for i := 0; i < 3; i++ {
-				if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 42 {
+				if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 42 {
 					t.Fatalf("during a failure the bar read %d, want the last 42", got)
 				}
 			}
 			c.advance(staleWindow - defaultCacheTTL - time.Minute)
-			if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 42 {
+			if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 42 {
 				t.Errorf("inside the stale window the bar read %d, want the last 42", got)
 			}
 			if !strings.Contains(logs.String(), "serving the last progress it returned") {
@@ -542,11 +592,11 @@ func TestATransientFailureKeepsServingTheLastMap(t *testing.T) {
 func TestAFailingRefetchIsStillBackedOff(t *testing.T) {
 	f, srv := newFakeTrakt(t)
 	s, c, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	f.set(func(f *fakeTrakt) { f.syncStatus = http.StatusServiceUnavailable })
 	c.advance(defaultCacheTTL + time.Second)
 	for i := 0; i < 5; i++ {
-		s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+		s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	}
 	if n := f.count("/sync/playback/movies"); n != 2 {
 		t.Errorf("Trakt was asked %d times, want 2: the read and one retry per failure window", n)
@@ -556,10 +606,10 @@ func TestAFailingRefetchIsStillBackedOff(t *testing.T) {
 func TestTheLastMapIsDroppedPastTheStaleWindow(t *testing.T) {
 	f, srv := newFakeTrakt(t)
 	s, c, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	f.set(func(f *fakeTrakt) { f.syncStatus = http.StatusServiceUnavailable })
 	c.advance(staleWindow + time.Second)
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 0 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 0 {
 		t.Errorf("past the stale window the bar read %d, want none", got)
 	}
 }
@@ -567,13 +617,13 @@ func TestTheLastMapIsDroppedPastTheStaleWindow(t *testing.T) {
 func TestARefusedRefreshTokenEmptiesTheMapAtOnce(t *testing.T) {
 	f, srv := newFakeTrakt(t)
 	s, c, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	f.set(func(f *fakeTrakt) {
 		f.tokens = map[string]string{}
 		f.refreshOK = false
 	})
 	c.advance(defaultCacheTTL + time.Second)
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 0 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 0 {
 		t.Errorf("after Trakt refused the refresh token the bar read %d, want none", got)
 	}
 }
@@ -582,11 +632,11 @@ func TestUnlinkingEmptiesTheMapAtOnce(t *testing.T) {
 	_, srv := newFakeTrakt(t)
 	st := linkedStore(7 * 24 * time.Hour)
 	s, c, _ := newTestService(t, srv, st)
-	s.MoviePercent(context.Background(), "owner", "tt0000042", "")
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
 	if err := s.Unlink(context.Background(), "owner"); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 0 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 0 {
 		t.Errorf("right after unlinking the bar read %d, want none", got)
 	}
 
@@ -595,14 +645,14 @@ func TestUnlinkingEmptiesTheMapAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Invalidate("owner")
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 42 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 42 {
 		t.Fatalf("relinked read gave %d, want 42", got)
 	}
 	if err := st.SetTraktAuth("owner", nil); err != nil {
 		t.Fatal(err)
 	}
 	c.advance(defaultCacheTTL + time.Second)
-	if got := s.MoviePercent(context.Background(), "owner", "tt0000042", ""); got != 0 {
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 0 {
 		t.Errorf("after the link was removed the bar read %d, want none", got)
 	}
 }
@@ -627,5 +677,176 @@ func TestRefreshDueFollowsTheTokenLifetime(t *testing.T) {
 		if got := refreshDue(&auth, now); got != c.want {
 			t.Errorf("%s: refreshDue = %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+func TestAHistoryLongerThanOnePageIsReadWhole(t *testing.T) {
+	f, srv := newFakeTrakt(t)
+	row := func(id string) string {
+		return `[{"last_watched_at":"2026-10-01T10:00:00.000Z","movie":{"ids":{"imdb":"` + id + `"}}}]`
+	}
+	f.watchedPages = []string{row("tt1"), row("tt2"), row("tt3")}
+	s, _, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
+	for _, id := range []string{"tt1", "tt2", "tt3"} {
+		if got := s.Percent(context.Background(), traktOwner, id, "movie"); got != 100 {
+			t.Errorf("%s reads %d, want 100", id, got)
+		}
+	}
+	if n := f.count("/sync/watched/movies"); n != 3 {
+		t.Errorf("made %d reads for three pages", n)
+	}
+}
+
+func TestASeriesCountsAiredEpisodesWithoutSpecials(t *testing.T) {
+	_, srv := newFakeTrakt(t)
+	s, _, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
+	for _, id := range []string{"tt0000200", "tmdb:tv:200", "tvdb:2000"} {
+		if got := s.Percent(context.Background(), traktOwner, id, "series"); got != 25 {
+			t.Errorf("%s reads %d, want 25", id, got)
+		}
+	}
+}
+
+func TestARestartedSeriesCountsFromTheRestart(t *testing.T) {
+	f, srv := newFakeTrakt(t)
+	f.shows = `[{"last_watched_at":"2026-11-02T10:00:00.000Z","reset_at":"2026-11-01T00:00:00.000Z","show":{"ids":{"imdb":"tt0000200"},"aired_episodes":4},
+		"seasons":[{"number":1,"episodes":[{"number":1,"last_watched_at":"2026-11-02T10:00:00.000Z"},{"number":2,"last_watched_at":"2026-10-01T10:00:00.000Z"},{"number":3,"last_watched_at":"2026-10-01T10:00:00.000Z"}]}]}]`
+	s, _, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
+	if got := s.Percent(context.Background(), traktOwner, "tt0000200", "series"); got != 25 {
+		t.Errorf("reads %d, want 25", got)
+	}
+}
+
+func TestASeriesFailureLeavesMoviesUpToDate(t *testing.T) {
+	f, srv := newFakeTrakt(t)
+	s, c, logs := newTestService(t, srv, linkedStore(7*24*time.Hour))
+	s.Percent(context.Background(), traktOwner, "tt0000200", "series")
+	f.set(func(f *fakeTrakt) {
+		f.showsStatus = http.StatusBadGateway
+		f.playback = strings.Replace(f.playback, "42.7", "61.0", 1)
+	})
+	c.advance(defaultCacheTTL + time.Second)
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", "movie"); got != 61 {
+		t.Errorf("the movie reads %d, want the new 61", got)
+	}
+	if got := s.Percent(context.Background(), traktOwner, "tt0000200", "series"); got != 25 {
+		t.Errorf("the series reads %d, want the last 25", got)
+	}
+	if !strings.Contains(logs.String(), "Could not read series progress from Trakt") {
+		t.Errorf("the failure was not logged: %s", logs.String())
+	}
+}
+
+func TestUnchangedActivitySkipsTheFullRead(t *testing.T) {
+	f, srv := newFakeTrakt(t)
+	f.activity = `{"movies":{"watched_at":"2026-12-01T00:00:00.000Z"},"episodes":{"watched_at":"2026-12-01T00:00:00.000Z"}}`
+	s, c, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
+	read := func() { s.Percent(context.Background(), traktOwner, "tt0000042", "") }
+	read()
+	c.advance(defaultCacheTTL + time.Second)
+	read()
+	if n := f.count("/sync/watched/movies"); n != 1 {
+		t.Fatalf("read the history %d times with nothing new, want 1", n)
+	}
+	f.set(func(f *fakeTrakt) { f.activity = strings.Replace(f.activity, "2026-12-01", "2026-12-02", 1) })
+	c.advance(defaultCacheTTL + time.Second)
+	read()
+	if n := f.count("/sync/watched/movies"); n != 2 {
+		t.Fatalf("read the history %d times after something was watched, want 2", n)
+	}
+	for spent := time.Duration(0); spent < fullReadEvery; spent += time.Hour {
+		c.advance(time.Hour)
+		read()
+	}
+	if n := f.count("/sync/watched/movies"); n != 3 {
+		t.Errorf("read the history %d times, want one more once %s had passed", n, fullReadEvery)
+	}
+}
+
+func TestASlowReadDoesNotHoldARenderPastTheWait(t *testing.T) {
+	f, srv := newFakeTrakt(t)
+	f.syncDelay = 150 * time.Millisecond
+	s, _, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
+	s.fetchTimeout = 20 * time.Millisecond
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", ""); got != 0 {
+		t.Fatalf("got %d before the read finished", got)
+	}
+	s.fetchTimeout = 5 * time.Second
+	deadline := time.Now().Add(5 * time.Second)
+	for s.Percent(context.Background(), traktOwner, "tt0000042", "") != 42 {
+		if time.Now().After(deadline) {
+			t.Fatal("the read did not finish in the background")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := f.count("/sync/playback/movies"); n != 1 {
+		t.Errorf("a slow read was started %d times", n)
+	}
+}
+
+type panickyStore struct{ *memStore }
+
+func (panickyStore) TraktAuth(string) (*profile.TraktAuth, error) { panic("broken store") }
+
+func TestAPanicWhileReadingIsAFailedRead(t *testing.T) {
+	_, srv := newFakeTrakt(t)
+	s, _, logs := newTestService(t, srv, panickyStore{newMemStore()})
+	done := make(chan int, 1)
+	go func() { done <- s.Percent(context.Background(), traktOwner, "tt0000042", "") }()
+	select {
+	case got := <-done:
+		if got != 0 {
+			t.Errorf("a panic gave %d, want no bar", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a render was left waiting on a read that panicked")
+	}
+	s.mu.Lock()
+	e := s.entries[traktOwner.cacheKey()]
+	stuck := e == nil || e.loading != nil
+	s.mu.Unlock()
+	if stuck {
+		t.Error("the entry still says a read is under way")
+	}
+	if !strings.Contains(logs.String(), "Recovered from a panic while reading watched progress") {
+		t.Errorf("the panic was not logged: %s", logs.String())
+	}
+}
+
+func TestTheWaitIsCountedFromTheStartOfTheRead(t *testing.T) {
+	f, srv := newFakeTrakt(t)
+	f.syncDelay = 600 * time.Millisecond
+	s, c, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
+	s.fetchTimeout = 20 * time.Millisecond
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
+	s.fetchTimeout = 5 * time.Second
+	c.advance(s.fetchTimeout)
+	start := time.Now()
+	s.Percent(context.Background(), traktOwner, "tt0000042", "")
+	if took := time.Since(start); took > 300*time.Millisecond {
+		t.Errorf("a later render waited %s on a read already past its wait", took)
+	}
+	s.mu.Lock()
+	ch := s.entries[traktOwner.cacheKey()].loading
+	s.mu.Unlock()
+	if ch != nil {
+		<-ch
+	}
+}
+
+func TestOldSeriesProgressStopsWhileMoviesStayCurrent(t *testing.T) {
+	f, srv := newFakeTrakt(t)
+	s, c, _ := newTestService(t, srv, linkedStore(7*24*time.Hour))
+	s.Percent(context.Background(), traktOwner, "tt0000200", "series")
+	f.set(func(f *fakeTrakt) { f.showsStatus = http.StatusBadGateway })
+	for spent := time.Duration(0); spent <= staleWindow; spent += time.Hour {
+		c.advance(time.Hour)
+		s.Percent(context.Background(), traktOwner, "tt0000042", "movie")
+	}
+	if got := s.Percent(context.Background(), traktOwner, "tt0000200", "series"); got != 0 {
+		t.Errorf("a series last read over %s ago still reads %d", staleWindow, got)
+	}
+	if got := s.Percent(context.Background(), traktOwner, "tt0000042", "movie"); got != 42 {
+		t.Errorf("the movie reads %d, want 42", got)
 	}
 }

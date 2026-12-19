@@ -5806,6 +5806,60 @@
       "help": "FR-250. Stored on the profile as artworkPicks (web/lib/artwork-picks.ts), shown in the Artwork section's Chosen Artwork panel."
     },
     {
+      "id": "watchedSource",
+      "key": "watchedSource",
+      "kind": "config",
+      "group": "10. Added in v4 (no v3 control)",
+      "type": "segmented",
+      "label": "Progress From",
+      "labelSource": "v4",
+      "v3Label": null,
+      "scope": "surface",
+      "exposedInV3": false,
+      "default": "",
+      "surfaces": [
+        "poster"
+      ],
+      "values": "\"\" Trakt (default), mdblist MDBList",
+      "help": "FR-222. The tracker the watched-progress bar is read from. MDBList uses the MDBList key saved on the profile."
+    },
+    {
+      "id": "watchedBarColor",
+      "key": "watchedBarColor",
+      "kind": "config",
+      "group": "10. Added in v4 (no v3 control)",
+      "type": "color",
+      "label": "Bar Color",
+      "labelSource": "v4",
+      "v3Label": null,
+      "scope": "surface",
+      "exposedInV3": false,
+      "default": "",
+      "surfaces": [
+        "poster"
+      ],
+      "values": "fallback #ffffff, reset \"Auto\"",
+      "help": "FR-222. Fill of the watched-progress bar. Auto is white or near black, against the art behind the bar."
+    },
+    {
+      "id": "watchedBarScale",
+      "key": "watchedBarScale",
+      "kind": "config",
+      "group": "10. Added in v4 (no v3 control)",
+      "type": "slider",
+      "label": "Bar Thickness (%)",
+      "labelSource": "v4",
+      "v3Label": null,
+      "scope": "surface",
+      "exposedInV3": false,
+      "default": 0,
+      "surfaces": [
+        "poster"
+      ],
+      "values": "25–400",
+      "help": "FR-222. Height of the watched-progress bar as a percent of its default."
+    },
+    {
       "id": "action:artworkForTitle",
       "key": null,
       "kind": "action",
@@ -5818,13 +5872,27 @@
       "exposedInV3": false,
       "values": "opens Choose Artwork for the title on preview",
       "help": "FR-250. Beside Pin and Shuffle in the preview title row; hidden for Thumbnail."
+    },
+    {
+      "id": "action:copyLandscapePattern",
+      "key": null,
+      "kind": "action",
+      "group": "10. Added in v4 (no v3 control)",
+      "type": "copy button",
+      "label": "Landscape URL Pattern",
+      "labelSource": "v4",
+      "v3Label": null,
+      "scope": "page",
+      "exposedInV3": false,
+      "values": "copies the landscape art pattern for AIOMetadata",
+      "help": "The backdrop surface, for AIOMetadata's landscape artwork. Installing to AIOMetadata sets it too."
     }
   ],
   "renderConstants": [
     {
       "name": "watchedBarHeight",
       "relatesTo": "watchedProgress",
-      "value": 6,
+      "value": 10,
       "unit": "px at scale 1",
       "min": 2,
       "scales": {
@@ -5834,8 +5902,8 @@
         "4k": 3
       },
       "source": "internal/compose/watched_bar.go",
-      "configurable": false,
-      "note": "FR-222, shipped 2026-11-28 (372e95e1). Small composes on the Normal canvas and downsamples, so it shows about 3 px."
+      "configurable": true,
+      "note": "FR-222, shipped 2026-11-28 (372e95e1). Small composes on the Normal canvas and downsamples, so it shows about 5 px. watchedBarScale sets a percent of it."
     }
   ]
 }

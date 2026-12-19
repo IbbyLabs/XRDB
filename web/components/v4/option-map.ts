@@ -347,6 +347,12 @@ export const OPTION_SECTIONS: Record<string, string> = {
   "artworkSource#kitsu": "artwork",
   "artworkSource#mediux": "artwork",
   "qualityBadgesStyle#square": "streaming",
+  "watchedSource": "info",
+  "watchedBarColor": "info",
+  "watchedBarScale": "info",
+  "artworkPicks": "artwork",
+  "action:artworkForTitle": "preview",
+  "action:copyLandscapePattern": "install",
   "api:lang": "api",
   "api:tmdbKey": "api",
   "api:cb": "api",
@@ -635,6 +641,9 @@ export const KEY_SECTIONS: Record<string, string> = {
   "ratingsMovie": "ratings",
   "ratingsSeries": "ratings",
   "ratingsAnime": "ratings",
+  "watchedSource": "info",
+  "watchedBarColor": "info",
+  "watchedBarScale": "info",
 };
 
 /** Options the server accepts that v3 never offered; v4 offers them only once the owner agrees. */
@@ -642,4 +651,10 @@ export const ADDED_OPTIONS: readonly string[] = [
   "artworkSource#kitsu",
   "artworkSource#mediux",
   "qualityBadgesStyle#square",
+  "watchedSource",
+  "watchedBarColor",
+  "watchedBarScale",
+  "artworkPicks",
+  "action:artworkForTitle",
+  "action:copyLandscapePattern",
 ];

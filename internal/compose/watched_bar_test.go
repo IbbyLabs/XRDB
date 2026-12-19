@@ -34,6 +34,56 @@ func TestTheWatchedBarFillsToThePercent(t *testing.T) {
 	}
 }
 
+func TestTheWatchedBarContrastsWithTheArtBehindIt(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		art       uint8
+		lightFill bool
+	}{{"dark art", 10, true}, {"mid art", 128, true}, {"light art", 245, false}} {
+		img := image.NewNRGBA(image.Rect(0, 0, 500, 750))
+		draw.Draw(img, img.Bounds(), &image.Uniform{C: color.NRGBA{tc.art, tc.art, tc.art, 255}}, image.Point{}, draw.Src)
+		drawWatchedBar(img, 50, imageconfig.Default())
+		bottom := img.Bounds().Max.Y - 1
+		fill, track := img.NRGBAAt(100, bottom), img.NRGBAAt(400, bottom)
+		if (fill.R > 200) != tc.lightFill {
+			t.Errorf("%s: fill is %v", tc.name, fill)
+		}
+		if gap := int(fill.R) - int(track.R); gap < 90 && gap > -90 {
+			t.Errorf("%s: fill %v and track %v are too close to tell apart", tc.name, fill, track)
+		}
+	}
+}
+
+func TestTheWatchedBarTakesACustomColor(t *testing.T) {
+	cfg := imageconfig.Default()
+	cfg.WatchedBarColor = "#E50914"
+	img := grayPoster(500, 750)
+	drawWatchedBar(img, 50, cfg)
+	if got, want := img.NRGBAAt(100, 749), (color.NRGBA{0xE5, 0x09, 0x14, 255}); got != want {
+		t.Errorf("the fill is %v, want %v", got, want)
+	}
+}
+
+func TestTheWatchedBarScaleChangesItsHeight(t *testing.T) {
+	height := func(pct int) int {
+		cfg := imageconfig.Default()
+		cfg.WatchedBarScale = pct
+		img := grayPoster(500, 750)
+		drawWatchedBar(img, 100, cfg)
+		n := 0
+		for y := 749; y >= 0 && img.NRGBAAt(10, y).R != 128; y-- {
+			n++
+		}
+		return n
+	}
+	if got := height(0); got != watchedBarHeight {
+		t.Errorf("the default bar is %d px, want %d", got, watchedBarHeight)
+	}
+	if got := height(200); got != 2*watchedBarHeight {
+		t.Errorf("a 200%% bar is %d px, want %d", got, 2*watchedBarHeight)
+	}
+}
+
 func TestNoBarIsDrawnAtZero(t *testing.T) {
 	img := grayPoster(500, 750)
 	before := append([]byte(nil), img.Pix...)

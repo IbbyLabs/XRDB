@@ -8,6 +8,9 @@ import {
   fetchArtworkChoices, loadArtworkPicks, saveArtworkPicks,
   type ArtworkChoice, type ArtworkPick, type TitleArtwork,
 } from '@/lib/artwork-picks';
+import {
+  ALL_LANGUAGES, MINE, NO_TEXT, activeLanguage, baseLanguage, inLanguage, languageCounts, ownLanguage, type LanguageFilter,
+} from '@/lib/artwork-filter';
 import { LANG_OPTIONS } from '../configurator-types';
 import { buildPreviewSrc, type ConfiguratorState } from '../configurator-state';
 import { useMediaSearch } from '../media-search';
@@ -52,8 +55,9 @@ function samePick(a: Pick<ArtworkPick, 'kind' | 'tmdbId' | 'surface'>, b: Pick<A
 
 /** "English", "No text", or the code for a language the list does not name. */
 function languageName(code: string, t: (s: string) => string): string {
-  if (!code) return t('No text');
-  const known = LANG_OPTIONS.find(o => o.id === code.toLowerCase());
+  const base = baseLanguage(code);
+  if (!base) return t('No text');
+  const known = LANG_OPTIONS.find(o => o.id === code.toLowerCase()) ?? LANG_OPTIONS.find(o => o.id === base);
   return known ? t(known.label) : code.toUpperCase();
 }
 
@@ -203,6 +207,7 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
   const [failed, setFailed] = useState(false);
   const [surface, setSurface] = useState<Surface>(initialSurface);
   const [source, setSource] = useState<SourceFilter>('all');
+  const [language, setLanguage] = useState<LanguageFilter>(MINE);
   const [selected, setSelected] = useState<string>('');
   const [busy, setBusy] = useState(false);
 
@@ -234,7 +239,14 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
   const existing = art ? picks.find(p => samePick(p, { kind: art.kind, tmdbId: art.tmdbId, surface })) : undefined;
   const onSurface = useMemo(() => (art?.choices ?? []).filter(c => c.surface === surface), [art, surface]);
   const autoFile = automatic ? fileOf(automatic) : '';
-  const bySource = source === 'all' ? onSurface : onSurface.filter(c => c.source === source);
+  const own = ownLanguage(s.configs[surface].language, art?.originalLanguage);
+  const languages = useMemo(() => languageCounts(onSurface), [onSurface]);
+  const lang = activeLanguage(language, own, languages);
+  const keep = (c: ArtworkChoice) => (autoFile !== '' && fileOf(c.url) === autoFile) || c.url === existing?.url;
+  const countIn = (f: LanguageFilter) => onSurface.filter(c => inLanguage(c, f, own, keep)).length;
+  const byLanguage = onSurface.filter(c => inLanguage(c, lang, own, keep));
+  const activeSource = source !== 'all' && byLanguage.some(c => c.source === source) ? source : 'all';
+  const bySource = activeSource === 'all' ? byLanguage : byLanguage.filter(c => c.source === activeSource);
   const shown = autoFile
     ? [...bySource.filter(c => fileOf(c.url) === autoFile), ...bySource.filter(c => fileOf(c.url) !== autoFile)]
     : bySource;
@@ -308,18 +320,32 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
                   ))}
                 </div>
                 <div className="seg" role="group" aria-label={t('Source')}>
-                  <button type="button" aria-pressed={source === 'all'} onClick={() => setSource('all')}>
-                    {t('All')}<span className="n">{onSurface.length}</span>
+                  <button type="button" aria-pressed={activeSource === 'all'} onClick={() => setSource('all')}>
+                    {t('All')}<span className="n">{byLanguage.length}</span>
                   </button>
                   {SOURCES.map(src => {
-                    const n = onSurface.filter(c => c.source === src).length;
+                    const n = byLanguage.filter(c => c.source === src).length;
                     return (
-                      <button key={src} type="button" aria-pressed={source === src} onClick={() => setSource(src)} disabled={n === 0}>
+                      <button key={src} type="button" aria-pressed={activeSource === src} onClick={() => setSource(src)} disabled={n === 0}>
                         {SOURCE_LABEL[src]}<span className="n">{n}</span>
                       </button>
                     );
                   })}
                 </div>
+                {languages.length > 1 && (
+                  <span className="select boxed pk-lang" data-field="artworkLanguageFilter">
+                    <select aria-label={t('Language')} value={lang} onChange={e => setLanguage(e.target.value)}>
+                      {own !== '' && languages.some(l => l.id === own) && (
+                        <option value={MINE}>{t('{language} and No Text ({n})', { language: languageName(own, t), n: countIn(MINE) })}</option>
+                      )}
+                      <option value={ALL_LANGUAGES}>{t('All Languages ({n})', { n: onSurface.length })}</option>
+                      {languages.map(l => (
+                        <option key={l.id} value={l.id}>{`${languageName(l.id === NO_TEXT ? '' : l.id, t)} (${l.n})`}</option>
+                      ))}
+                    </select>
+                    <Icon name="i-chev" />
+                  </span>
+                )}
               </div>
 
               {shown.length === 0

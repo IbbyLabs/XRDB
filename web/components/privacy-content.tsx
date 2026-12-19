@@ -38,13 +38,14 @@ export function PrivacyContent() {
         
           </>
         ) },
-        { id: 'trakt', title: t('Trakt'), body: (
+        { id: 'trakt', title: t('Watched Progress'), body: (
           <>
-              <p>{t('Linking Trakt is optional. It is used only to draw a watched-progress bar on the owner’s movie posters, and needs a profile with a password.')}</p>
+              <p>{t('Linking Trakt is optional. It is used only to draw a watched-progress bar on the owner’s posters, and needs a profile with a password.')}</p>
               <p>{t('Linking uses Trakt’s device sign-in: you enter a code at Trakt and approve XRDB there. XRDB never sees your Trakt password.')}</p>
               <p>{t('XRDB stores the access and refresh tokens Trakt issues with the profile, encrypted with AES-256-GCM. They are never included in the profile’s settings, an export, or any response from XRDB.')}</p>
-              <p>{t('XRDB only reads from Trakt: the movies you have watched and the movies you have paused part-way through. It never writes to your Trakt account, so it adds no history, check-ins, ratings or lists.')}</p>
-              <p>{t('Your progress is kept in the server’s memory for a few minutes at a time, or for up to six hours while Trakt cannot be reached. Posters drawn with a bar are cached like other artwork.')}</p>
+              <p>{t('XRDB only reads from Trakt: the movies and episodes you have watched, and the movies you have paused part-way through. It never writes to your Trakt account, so it adds no history, check-ins, ratings or lists.')}</p>
+              <p>{t('Your progress is kept only in the server’s memory and refreshed every few minutes while your posters load. It is never written to the database. Posters drawn with a bar are cached like other artwork.')}</p>
+              <p>{t('You can read your progress from MDBList instead. XRDB then uses the MDBList key saved on your profile to read what you have watched and paused there, and never changes anything on your MDBList account. Choose Trakt again, or turn the bar off, to stop.')}</p>
               <p>{t('The bar only appears on artwork links that use the profile’s ID. Its alias, shared links and the configurator preview never show it.')}</p>
               <p>{t('Anyone with your profile’s ID link can see your watched progress on its posters, so share the alias, not the ID.')}</p>
               <p>{t('To unlink, press Unlink Trakt in the configurator’s Info and Progress section. XRDB asks Trakt to revoke the token and deletes its copy. You can also revoke XRDB’s access from your Trakt account settings.')}</p>
@@ -70,7 +71,7 @@ export function PrivacyContent() {
         { id: 'services', title: t('Other Services'), body: (
           <>
               <p>{t('To build artwork, the server asks outside services for a title’s artwork, ratings and details, such as TMDB, Fanart.tv, MDBList, OMDb, Trakt, SIMKL, AniList, Kitsu, MyAnimeList, AlloCiné, Filmweb, Wikidata and PMDB. These requests name the title and carry XRDB’s API key, or your own if your profile has one. They do not include your address or anything else about you.')}</p>
-              <p>{t('For a linked profile, XRDB reads your progress from Trakt with your token, as described above.')}</p>
+              <p>{t('For a profile with watched progress on, XRDB reads your progress from Trakt with your token, or from MDBList with your key, as described above.')}</p>
               <p>{t('The one-click AIOMetadata install sends your AIOMetadata ID and password to the AIOMetadata instance you choose, to add XRDB’s artwork links to your configuration there. XRDB does not store them.')}</p>
               <p>{t('The hosted instance is served through Cloudflare, so your requests pass through Cloudflare on their way to XRDB.')}</p>
         

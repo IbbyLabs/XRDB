@@ -570,6 +570,7 @@ export interface AIOMInstallInput {
   addonPassword?: string;
   posterUrlPattern: string;
   backgroundUrlPattern: string;
+  landscapeUrlPattern: string;
   logoUrlPattern: string;
   episodeThumbnailUrlPattern: string;
 }
