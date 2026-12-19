@@ -14,13 +14,25 @@ const TOUR_URL = 'https://media.ibbylabs.dev/xrdb/v4-launch-20261217.mp4';
 function Tour() {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   // The button that was focused is gone once the video replaces it.
   useEffect(() => { if (open) video.current?.focus(); }, [open]);
+  if (open && failed) {
+    return (
+      <div className="notice warn" role="status">
+        <span className="ico"><Icon name="i-warn" /></span>
+        <div>
+          <h2>{t('The Video Did Not Load')}</h2>
+          <p><a href={TOUR_URL} target="_blank" rel="noreferrer">{t('Open the video in a new tab')}</a></p>
+        </div>
+      </div>
+    );
+  }
   if (open) {
     return (
       <div className="tour panel">
-        <video ref={video} className="tour-video" src={TOUR_URL} poster="/xrdb-tour.jpg" controls autoPlay playsInline width={1280} height={720} aria-label={t('XRDB tour')} />
+        <video ref={video} className="tour-video" src={TOUR_URL} poster="/xrdb-tour.jpg" controls autoPlay playsInline width={1280} height={720} aria-label={t('XRDB tour')} onError={() => setFailed(true)} />
       </div>
     );
   }
