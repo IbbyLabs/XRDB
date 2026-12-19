@@ -2,6 +2,26 @@
 
 All notable changes to XRDB are documented here.
 
+## [4.1.0](https://github.com/IbbyLabs/XRDB/compare/v4.0.1...v4.1.0) (2026-12-19)
+
+
+### Added
+
+* **configurator:** filter the artwork picker by language (FR-251) ([50ba0cf](https://github.com/IbbyLabs/XRDB/commit/50ba0cf9cf5dfd1716909fa7509e2672b652ef11))
+* **install:** set AIOMetadata landscape artwork to XRDB backdrops ([014ed2c](https://github.com/IbbyLabs/XRDB/commit/014ed2c6420f86e2922480f3ca32889870bb8df0))
+* **posters:** watched progress for series and from MDBList (FR-222) ([014ed2c](https://github.com/IbbyLabs/XRDB/commit/014ed2c6420f86e2922480f3ca32889870bb8df0))
+
+
+### Fixed
+
+* **configurator:** caption textless artwork as No text (FR-251) ([896212d](https://github.com/IbbyLabs/XRDB/commit/896212defcfb7f58df35ff8b7e1131602a74b5fc))
+
+
+### Documentation
+
+* **readme:** retake the sample and configurator images from v4 ([9bd7c97](https://github.com/IbbyLabs/XRDB/commit/9bd7c97abfa00fd9827bb93d09fd017c974b9a8d))
+* **readme:** show a picked artwork and watch progress in the samples ([0199e5d](https://github.com/IbbyLabs/XRDB/commit/0199e5d9407c46a8d5f53eb68a8c295475710707))
+
 ## [4.0.1](https://github.com/IbbyLabs/XRDB/compare/v4.0.0...v4.0.1) (2026-12-17)
 
 
