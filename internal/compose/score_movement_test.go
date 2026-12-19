@@ -388,7 +388,7 @@ func TestAFileAtItsBoundIsRotatedAndRecordingContinues(t *testing.T) {
 	path := filepath.Join(dir, scoreMovementFile)
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	restore := scoreMovementBound
-	scoreMovementBound = 400 // a run mark plus a few samples
+	scoreMovementBound = 380 // a run mark plus three samples, whatever its timestamp's length
 	t.Cleanup(func() { scoreMovementBound = restore })
 
 	ch := make(chan scoreMovementSample, 16)
