@@ -4,12 +4,27 @@ run-name: Release management for ${{ github.sha }}
 # Keeps a release pull request up to date as conventional commits land on main.
 # Merging that PR writes the changelog, tags the version and publishes the
 # GitHub release. Nothing here needs a hand-written version number.
+#
+# A release with new features waits for its Saturday: every second one from
+# 2 January 2027. Until then its pull request is a draft, which GitHub will not
+# merge, and no tag is cut even if it was merged. To release early, run this
+# with the link to Ibby's message; the link is kept on the pull request.
+# Fix releases go out any day, from their own branch (fix-release.yml).
 
 "on":
   push:
     branches:
       - main
-  workflow_dispatch: {}
+  schedule:
+    - cron: "10 0 * * 6,0"
+  workflow_dispatch:
+    inputs:
+      approval_link:
+        description: Link to Ibby's message approving this release early
+        default: ""
+      branch:
+        description: The branch to release from
+        default: main
 
 concurrency:
   group: release-please
@@ -27,13 +42,33 @@ jobs:
       released: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.release.outputs.tag_name }}
 
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      BRANCH: ${{ inputs.branch || 'main' }}
+      GATE: .github/scripts/release-gate.mjs
+
     steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - name: Record an early approval
+        if: ${{ inputs.approval_link }}
+        env:
+          LINK: ${{ inputs.approval_link }}
+        run: node .github/scripts/release-approval.mjs "${BRANCH}" "${LINK}"
+
+      - name: Check a merged release may go out today
+        run: node .github/scripts/release-check.mjs merged "${BRANCH}"
+
       - name: Run release-please
         id: release
         uses: googleapis/release-please-action@v4
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          target-branch: ${{ env.BRANCH }}
 
       # A tag created with GITHUB_TOKEN does not fire another workflow's
       # `push: tags` trigger, so the image build is dispatched against the new
@@ -51,6 +86,9 @@ jobs:
           gh workflow run build-and-push-docker.yml \
             --repo "${GITHUB_REPOSITORY}" \
             --ref "${TAG}"
+
+      - name: Keep the pull request a draft until its day
+        run: node .github/scripts/release-check.mjs waiting "${BRANCH}"
 
       - name: Summary
         if: ${{ steps.release.outputs.release_created == 'true' }}

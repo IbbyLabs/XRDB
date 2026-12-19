@@ -98,7 +98,7 @@ jobs:
           node-version: 22
 
       - name: Test
-        run: node --test .github/scripts/post-discord-release.test.mjs .github/scripts/post-discord-dev-build.test.mjs
+        run: node --test .github/scripts/release-gate.test.mjs .github/scripts/release-check.test.mjs .github/scripts/post-discord-release.test.mjs .github/scripts/post-discord-dev-build.test.mjs
 
   jellyfin-plugin:
     name: Jellyfin plugin
