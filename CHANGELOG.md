@@ -2,6 +2,18 @@
 
 All notable changes to XRDB are documented here.
 
+## [4.2.0](https://github.com/IbbyLabs/XRDB/compare/v4.1.0...v4.2.0) (2026-12-19)
+
+
+### Added
+
+* **web:** See It in Action tour in the Start section and README ([#580](https://github.com/IbbyLabs/XRDB/issues/580)) ([9e9a102](https://github.com/IbbyLabs/XRDB/commit/9e9a102b71e2cd2f4ecf4506bc99bc409886902c))
+
+
+### Fixed
+
+* **configurator:** stop calling MediUX artwork textless (FR-251) ([13ed7e5](https://github.com/IbbyLabs/XRDB/commit/13ed7e56b3f0da1c96cf1c7f4b6962843af6699b))
+
 ## [4.1.0](https://github.com/IbbyLabs/XRDB/compare/v4.0.1...v4.1.0) (2026-12-19)
 
 
