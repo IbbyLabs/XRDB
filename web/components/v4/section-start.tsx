@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { msg } from '@/lib/i18n-msg';
 import { fetchTemplates, type Template } from '@/lib/api';
@@ -14,10 +14,13 @@ const TOUR_URL = 'https://media.ibbylabs.dev/xrdb/v4-launch-20261217.mp4';
 function Tour() {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  // The button that was focused is gone once the video replaces it.
+  useEffect(() => { if (open) video.current?.focus(); }, [open]);
   if (open) {
     return (
       <div className="tour panel">
-        <video className="tour-video" src={TOUR_URL} poster="/xrdb-tour.jpg" controls autoPlay playsInline width={1280} height={720} aria-label={t('XRDB tour')} />
+        <video ref={video} className="tour-video" src={TOUR_URL} poster="/xrdb-tour.jpg" controls autoPlay playsInline width={1280} height={720} aria-label={t('XRDB tour')} />
       </div>
     );
   }
