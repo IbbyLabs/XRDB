@@ -79,6 +79,7 @@ export function InstallSection({ s, goTo }: { s: ConfiguratorState; goTo: (id: '
         addonPassword: !isPublic && addonPassword ? addonPassword : undefined,
         posterUrlPattern: patterns.poster,
         backgroundUrlPattern: patterns.backdrop,
+        landscapeUrlPattern: patterns.landscape,
         logoUrlPattern: patterns.logo,
         episodeThumbnailUrlPattern: patterns.thumbnail,
       });
@@ -227,6 +228,7 @@ export function InstallSection({ s, goTo }: { s: ConfiguratorState; goTo: (id: '
         {([
           ['action:copyPosterPattern', t('Poster URL Pattern'), patterns.poster],
           ['action:copyBackgroundPattern', t('Background URL Pattern'), patterns.backdrop],
+          ['action:copyLandscapePattern', t('Landscape URL Pattern'), patterns.landscape],
           ['action:copyLogoPattern', t('Logo URL Pattern'), patterns.logo],
           ['action:copyThumbnailPattern', t('Episode Thumbnail URL Pattern'), patterns.thumbnail],
         ] as const).map(([field, label, value]) => (

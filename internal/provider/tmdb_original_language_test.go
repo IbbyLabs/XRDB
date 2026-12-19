@@ -167,3 +167,14 @@ func TestFanartTreatsOriginalAsNoPreference(t *testing.T) {
 		t.Errorf("PosterURL = %q", meta.PosterURL)
 	}
 }
+
+func TestListArtworkNamesTheTitlesOwnLanguage(t *testing.T) {
+	tm, _ := tmdbStub(t, sevenSamurai())
+	got, err := tm.ListArtwork(context.Background(), "movie", "346")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.OriginalLanguage != "ja" {
+		t.Errorf("original language %q, want ja", got.OriginalLanguage)
+	}
+}

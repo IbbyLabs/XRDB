@@ -67,6 +67,8 @@ export function aiomPatterns(configKey: string, renderKey?: string, versionToken
   return {
     poster:    `${origin}/poster/{id}${suffix}`,
     backdrop:  `${origin}/backdrop/{id}${suffix}`,
+    // Wide cards on AIOMetadata's catalogue rows.
+    landscape: `${origin}/backdrop/{id}${suffix}`,
     logo:      `${origin}/logo/{id}${suffix}`,
     // Episode thumbnails carry the season/episode so XRDB renders and rates the
     // specific episode. {season}/{episode} are AIOMetadata placeholders.
@@ -131,6 +133,7 @@ export function InstallPanel({ configKey, renderKey, versionToken, onRenderKeyCh
         addonPassword: !isPublic && addonPassword ? addonPassword : undefined,
         posterUrlPattern: patterns.poster,
         backgroundUrlPattern: patterns.backdrop,
+        landscapeUrlPattern: patterns.landscape,
         logoUrlPattern: patterns.logo,
         episodeThumbnailUrlPattern: patterns.thumbnail,
       });
@@ -349,6 +352,7 @@ export function InstallPanel({ configKey, renderKey, versionToken, onRenderKeyCh
         {([
           [msg('Poster URL pattern'), patterns.poster],
           [msg('Background URL pattern'), patterns.backdrop],
+          [msg('Landscape URL pattern'), patterns.landscape],
           [msg('Logo URL pattern'), patterns.logo],
           [msg('Episode thumbnail URL pattern'), patterns.thumbnail],
         ] as const).map(([label, value]) => (
