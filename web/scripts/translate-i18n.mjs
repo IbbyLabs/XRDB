@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const OUT = join(ROOT, 'public/i18n');
-const MODEL = process.env.I18N_MODEL || 'gpt-4.1-mini';
+const MODEL = process.env.I18N_MODEL || 'gpt-6-luna';
 const BATCH = 120;
 
 const NAMES = {
@@ -47,6 +47,8 @@ async function translateBatch(lang, items, key) {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      // GPT-6 takes temperature 0 only with reasoning off.
+      ...(MODEL.startsWith('gpt-6') ? { reasoning_effort: 'none' } : {}),
       model: MODEL, temperature: 0, response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: prompt(lang) }, { role: 'user', content: JSON.stringify(input) }],
     }),
