@@ -8,7 +8,7 @@ import { BRAND_DISCORD_URL } from '@/lib/brand';
 import type { ConfiguratorState } from '../configurator-state';
 import { Icon } from './icons';
 
-const TOUR_URL = 'https://media.ibbylabs.dev/xrdb/v4-launch-20261217.mp4';
+const TOUR_URL = 'https://media.ibbylabs.dev/xrdb/v4-launch-20261219.mp4';
 
 /** A 27-second tour. Nothing downloads until it is tapped. */
 function Tour() {
