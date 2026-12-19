@@ -9,7 +9,7 @@ import {
   type ArtworkChoice, type ArtworkPick, type TitleArtwork,
 } from '@/lib/artwork-picks';
 import {
-  ALL_LANGUAGES, MINE, NO_TEXT, activeLanguage, inLanguage, languageCounts, ownLanguage, type LanguageFilter,
+  ALL_LANGUAGES, MINE, NO_TEXT, activeLanguage, baseLanguage, inLanguage, languageCounts, ownLanguage, type LanguageFilter,
 } from '@/lib/artwork-filter';
 import { LANG_OPTIONS } from '../configurator-types';
 import { buildPreviewSrc, type ConfiguratorState } from '../configurator-state';
@@ -55,8 +55,9 @@ function samePick(a: Pick<ArtworkPick, 'kind' | 'tmdbId' | 'surface'>, b: Pick<A
 
 /** "English", "No text", or the code for a language the list does not name. */
 function languageName(code: string, t: (s: string) => string): string {
-  if (!code) return t('No text');
-  const known = LANG_OPTIONS.find(o => o.id === code.toLowerCase());
+  const base = baseLanguage(code);
+  if (!base) return t('No text');
+  const known = LANG_OPTIONS.find(o => o.id === code.toLowerCase()) ?? LANG_OPTIONS.find(o => o.id === base);
   return known ? t(known.label) : code.toUpperCase();
 }
 
