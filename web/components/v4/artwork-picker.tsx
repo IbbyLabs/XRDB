@@ -9,7 +9,7 @@ import {
   type ArtworkChoice, type ArtworkPick, type TitleArtwork,
 } from '@/lib/artwork-picks';
 import {
-  ALL_LANGUAGES, MINE, NO_TEXT, activeLanguage, baseLanguage, inLanguage, languageCounts, ownLanguage, type LanguageFilter,
+  ALL_LANGUAGES, MINE, NO_TEXT, activeLanguage, baseLanguage, inLanguage, languageCounts, languageUnknown, ownLanguage, type LanguageFilter,
 } from '@/lib/artwork-filter';
 import { LANG_OPTIONS } from '../configurator-types';
 import { buildPreviewSrc, type ConfiguratorState } from '../configurator-state';
@@ -359,12 +359,12 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
                         <li key={c.url}>
                           <button type="button" className={`pk-it${on ? ' sel' : ''}`} aria-pressed={on}
                             onClick={() => setSelected(c.url)}
-                            aria-label={`${SOURCE_LABEL[c.source]}, ${languageName(c.language, t)}, ${choiceMeta(c, t)}${isAuto ? `, ${t('Automatic')}` : ''}`}>
+                            aria-label={[SOURCE_LABEL[c.source], !languageUnknown(c) && languageName(c.language, t), choiceMeta(c, t), isAuto && t('Automatic')].filter(Boolean).join(', ')}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={c.thumb || c.url} alt="" loading="lazy" decoding="async" />
                             <span className="src">{SOURCE_LABEL[c.source]}</span>
                             {on ? <span className="tick"><Icon name="i-check" /></span> : isAuto && <span className="auto">{t('Automatic')}</span>}
-                            <span className="cap">{languageName(c.language, t)}<br />{choiceMeta(c, t)}</span>
+                            <span className="cap">{!languageUnknown(c) && <>{languageName(c.language, t)}<br /></>}{choiceMeta(c, t)}</span>
                           </button>
                         </li>
                       );
@@ -443,7 +443,7 @@ export function ChosenArtworkCard({ goToProfile }: { goToProfile: () => void }) 
                         <img src={p.thumb || p.url} alt="" loading="lazy" className={p.surface === 'poster' ? undefined : 'wide'} />
                         <div>
                           <b>{p.title || p.tmdbId}</b>
-                          <small>{t(SURFACE_LABEL[p.surface])} · {SOURCE_LABEL[p.source]} · {languageName(p.language ?? '', t)}</small>
+                          <small>{t(SURFACE_LABEL[p.surface])} · {SOURCE_LABEL[p.source]}{!languageUnknown(p) && ` · ${languageName(p.language ?? '', t)}`}</small>
                         </div>
                         <div className="pin-acts">
                           <button type="button" className="btn btn-tint"

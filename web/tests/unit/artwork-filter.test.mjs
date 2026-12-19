@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ALL_LANGUAGES, MINE, NO_TEXT, activeLanguage, baseLanguage, inLanguage, languageCounts, ownLanguage,
+  ALL_LANGUAGES, MINE, NO_TEXT, activeLanguage, baseLanguage, inLanguage, languageCounts, languageUnknown, ownLanguage,
 } from '../../lib/artwork-filter.ts';
 
 const art = (language, url = language) => ({ source: 'tmdb', surface: 'poster', url, thumb: '', language });
@@ -52,4 +52,25 @@ test('a picked language this list lacks falls back to the default view', () => {
 test('regional art shows under its language', () => {
   assert.deepEqual(urls('pt', 'en'), ['pt-BR']);
   assert.deepEqual(urls(NO_TEXT, 'en'), ['c']);
+});
+
+test('a MediUX image with no language is unknown, not textless', () => {
+  const unknown = { ...art('', 'm'), source: 'mediux' };
+  const tagged = { ...art('en', 'n'), source: 'mediux' };
+  const mixed = [...list, unknown, tagged];
+  const shown = filter => mixed.filter(c => inLanguage(c, filter, 'en', none)).map(c => c.url);
+  assert.equal(languageUnknown(unknown), true);
+  assert.equal(languageUnknown(tagged), false);
+  assert.equal(languageUnknown(art('')), false);
+  assert.deepEqual(languageCounts(mixed).map(c => `${c.id}:${c.n}`), [`${NO_TEXT}:1`, 'en:3', 'hu:1', 'ko:1', 'pt:1']);
+  assert.deepEqual(shown(NO_TEXT), ['c']);
+  assert.deepEqual(shown('hu'), ['hu']);
+  assert.deepEqual(shown(MINE), ['a', 'b', 'c', 'm', 'n']);
+  assert.equal(shown(ALL_LANGUAGES).length, mixed.length);
+});
+
+test('a title with only unknown languages shows everything', () => {
+  const only = [{ ...art('', 'm'), source: 'mediux' }];
+  assert.deepEqual(languageCounts(only), []);
+  assert.equal(activeLanguage(MINE, 'en', languageCounts(only)), ALL_LANGUAGES);
 });

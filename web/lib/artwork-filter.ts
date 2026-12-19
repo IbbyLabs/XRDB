@@ -23,12 +23,18 @@ export function ownLanguage(configured: string, original: string | undefined): s
   return baseLanguage(configured === 'original' ? original : configured);
 }
 
+/** Whether the source leaves the language out. MediUX never says if an image is textless. */
+export function languageUnknown(c: { source: string; language?: string }): boolean {
+  return c.source === 'mediux' && baseLanguage(c.language) === '';
+}
+
 export interface LanguageCount { id: string; n: number }
 
 /** Each language in the list with its count, textless first. */
 export function languageCounts(choices: readonly ArtworkChoice[]): LanguageCount[] {
   const counts = new Map<string, number>();
   for (const c of choices) {
+    if (languageUnknown(c)) continue;
     const id = baseLanguage(c.language) || NO_TEXT;
     counts.set(id, (counts.get(id) ?? 0) + 1);
   }
@@ -46,6 +52,7 @@ export function activeLanguage(picked: LanguageFilter, own: string, counts: read
 /** Whether a choice passes the filter. keep names the images the owner's view always shows. */
 export function inLanguage(c: ArtworkChoice, filter: LanguageFilter, own: string, keep: (c: ArtworkChoice) => boolean): boolean {
   if (filter === ALL_LANGUAGES) return true;
+  if (languageUnknown(c)) return filter === MINE;
   const id = baseLanguage(c.language) || NO_TEXT;
   if (filter === MINE) return id === own || id === NO_TEXT || keep(c);
   return id === filter;
