@@ -8,8 +8,8 @@ run-name: Release management for ${{ github.sha }}
 # A release with new features waits for its Saturday: every second one from
 # 2 January 2027. Until then its pull request is a draft, which GitHub will not
 # merge, and no tag is cut even if it was merged. To release early, run this
-# with the link to Ibby's message; the link is kept on the pull request.
-# Fix releases go out any day, from their own branch (fix-release.yml).
+# with the number of Ibby's message; the number is kept on the pull request.
+# Fix releases go out any day, from .github/scripts/fix-release.mjs.
 
 "on":
   push:
@@ -19,12 +19,9 @@ run-name: Release management for ${{ github.sha }}
     - cron: "10 0 * * 6,0"
   workflow_dispatch:
     inputs:
-      approval_link:
-        description: Link to Ibby's message approving this release early
+      approval_message:
+        description: Number of Ibby's message approving this release early
         default: ""
-      branch:
-        description: The branch to release from
-        default: main
 
 concurrency:
   group: release-please
@@ -44,7 +41,7 @@ jobs:
 
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      BRANCH: ${{ inputs.branch || 'main' }}
+      BRANCH: main
       GATE: .github/scripts/release-gate.mjs
 
     steps:
@@ -54,10 +51,10 @@ jobs:
           fetch-depth: 0
 
       - name: Record an early approval
-        if: ${{ inputs.approval_link }}
+        if: ${{ inputs.approval_message }}
         env:
-          LINK: ${{ inputs.approval_link }}
-        run: node .github/scripts/release-approval.mjs "${BRANCH}" "${LINK}"
+          MESSAGE: ${{ inputs.approval_message }}
+        run: node .github/scripts/release-approval.mjs "${BRANCH}" "${MESSAGE}"
 
       - name: Check a merged release may go out today
         run: node .github/scripts/release-check.mjs merged "${BRANCH}"
@@ -86,6 +83,9 @@ jobs:
           gh workflow run build-and-push-docker.yml \
             --repo "${GITHUB_REPOSITORY}" \
             --ref "${TAG}"
+
+      - name: Leave out fixes that are already released
+        run: node .github/scripts/release-tidy.mjs "${BRANCH}"
 
       - name: Keep the pull request a draft until its day
         run: node .github/scripts/release-check.mjs waiting "${BRANCH}"

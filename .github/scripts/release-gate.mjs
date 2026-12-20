@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 export const FIRST_RELEASE_DAY = '2027-01-02';
 const EVERY_DAYS = 14;
 const DAY_MS = 86_400_000;
-const APPROVAL = /^https:\/\/(?:\w+\.)?discord\.com\/channels\/\d{17,20}\/\d{17,20}\/\d{17,20}$/;
+const MESSAGE_NUMBER = /^\d{17,20}$/;
 
 export const londonDay = (nowMs) => new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 
@@ -23,7 +23,7 @@ export function nextReleaseDay(nowMs) {
   return new Date(Date.parse(`${FIRST_RELEASE_DAY}T00:00:00Z`) + ahead * DAY_MS).toISOString().slice(0, 10);
 }
 
-export const isApprovalLink = (link) => APPROVAL.test(String(link || '').trim());
+export const isMessageNumber = (number) => MESSAGE_NUMBER.test(String(number || '').trim());
 
 const parts = (version) => {
   const found = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(version || '').trim());

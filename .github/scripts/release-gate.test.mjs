@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isApprovalLink, isFeatureRelease, isReleaseDay, nextReleaseDay, releaseGate } from './release-gate.mjs';
+import { isFeatureRelease, isMessageNumber, isReleaseDay, nextReleaseDay, releaseGate } from './release-gate.mjs';
 
 const at = (iso) => Date.parse(iso);
 
@@ -34,7 +34,7 @@ test('an unreadable version stops the release', () => {
   assert.throws(() => isFeatureRelease('4.3', '4.2.0'));
 });
 
-test('an approval is a link to one Discord message', () => {
-  assert.ok(isApprovalLink('https://discord.com/channels/123456789012345678/123456789012345678/123456789012345678'));
-  for (const link of ['', 'yes', 'https://discord.com/channels/1/2/3', 'https://example.com/channels/123456789012345678/123456789012345678/123456789012345678']) assert.ok(!isApprovalLink(link), link);
+test('an approval is the number of one Discord message, never a link', () => {
+  assert.ok(isMessageNumber('123456789012345678'));
+  for (const given of ['', 'yes', '123', 'https://discord.com/channels/123456789012345678/123456789012345678/123456789012345678']) assert.ok(!isMessageNumber(given), given);
 });

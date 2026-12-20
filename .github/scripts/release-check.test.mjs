@@ -2,21 +2,21 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { approvalText, highestTag, isApproved, releaseVersion } from './release-check.mjs';
 
-const LINK = 'https://discord.com/channels/123456789012345678/123456789012345678/123456789012345678';
+const MESSAGE = '123456789012345678';
 const bot = (body) => ({ author: { login: 'github-actions' }, body });
 
 test('an approval covers its own version only, and only from this workflow', () => {
-  const comments = [bot(approvalText('4.3.0', LINK))];
+  const comments = [bot(approvalText('4.3.0', MESSAGE))];
   assert.ok(isApproved(comments, '4.3.0'));
   assert.ok(!isApproved(comments, '4.4.0'));
-  assert.ok(!isApproved([{ author: { login: 'someone' }, body: approvalText('4.3.0', LINK) }], '4.3.0'));
+  assert.ok(!isApproved([{ author: { login: 'someone' }, body: approvalText('4.3.0', MESSAGE) }], '4.3.0'));
   assert.ok(!isApproved([bot(approvalText('4.3.0', 'yes'))], '4.3.0'));
   assert.ok(!isApproved([], '4.3.0'));
 });
 
 test('the version is read from the pull request title', () => {
   assert.equal(releaseVersion('chore(main): release 4.3.0'), '4.3.0');
-  assert.equal(releaseVersion('chore(fix-release/v4.2.1): release 4.2.1'), '4.2.1');
+  assert.equal(releaseVersion('chore: release 4.2.1'), '4.2.1');
   assert.equal(releaseVersion('feat: release 4.3.0'), null);
 });
 
