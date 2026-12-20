@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Releases chosen fixes on their own, with your own GitHub login. Features waiting on main stay there.
+// It runs every test: on a shared machine, put `systemd-run --user --scope -p MemoryMax=4G nice -n 10` in front.
 //   node .github/scripts/fix-release.mjs SHA...                 tries the fixes on the last release and runs every test
 //   node .github/scripts/fix-release.mjs SHA... --publish       does the same, then releases it and records it on main
 //   node .github/scripts/fix-release.mjs --record vX.Y.Z        records a fix release on main, if that step failed
@@ -15,7 +16,6 @@ const REPO = 'IbbyLabs/XRDB';
 const CHANGELOG = 'CHANGELOG.md';
 const MANIFEST = '.release-please-manifest.json';
 const CONFIG = 'release-please-config.json';
-const CONTEXT = 'public/product-context.json';
 
 const run = (command, args, options = {}) => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options });
 const git = (dir, ...args) => run('git', ['-C', dir, ...args]).trim();
@@ -40,7 +40,7 @@ const asJson = (change) => (text) => `${JSON.stringify(change(JSON.parse(text)),
 function writeVersion(dir, version, entry) {
   edit(dir, CHANGELOG, (text) => addEntry(text, entry));
   edit(dir, MANIFEST, (text) => text.replace(/"\.":\s*"[^"]+"/, `".":"${version}"`));
-  edit(dir, CONTEXT, (text) => text.replace(/("xrdbTag":\s*")[^"]+"/, `$1${version}"`));
+  run('go', ['run', './cmd/product-context', '-root', '.'], { cwd: dir });
 }
 
 function chosen(shas, last) {
