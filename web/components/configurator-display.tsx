@@ -8,6 +8,7 @@ import type { ConfigState, UpdateConfigFn } from './configurator-types';
 import {
   ARTWORK_OPTIONS, SIZE_OPTIONS, TEXT_PREF_OPTIONS, LANG_OPTIONS, ORIGINAL_LANGUAGE,
   AGE_POS_OPTIONS, SIX_POS_OPTIONS, GENRE_POS_OPTIONS, QUALITY_BADGE_OPTIONS, TREND_STYLE_OPTIONS, TRENDING_RANK_POS_OPTIONS, WATCHED_SOURCES,
+  LOGO_STYLE_OPTIONS, SERVICE_LOGO_OPTIONS,
   OUTPUT_FORMAT_OPTIONS, TOP_RATED_STYLE_OPTIONS, QUALITY_MODE_OPTIONS, QUALITY_BEST_TIERS,
   suppressedQualityBadges,
 } from './configurator-types';
@@ -597,6 +598,41 @@ export function DisplayPanel({ uid, mediaType, config, onUpdate, onToggleBadge, 
           )}
 
           <ToggleRow
+            label={t('Studio badge')}
+            hint={t('The logo of the studio behind a movie, or the network behind a show')}
+            checked={config.studio}
+            onChange={() => onUpdate('studio', !config.studio)}
+          />
+
+          {config.studio && (
+            <>
+              <Field label={t('Studio badge position')} htmlFor={`${uid}-studiopos`}>
+                <select id={`${uid}-studiopos`} className="select" value={config.studioPos}
+                  onChange={e => onUpdate('studioPos', e.target.value)}>
+                  {SIX_POS_OPTIONS.map(o => <option key={o.id} value={o.id}>{t(o.label)}</option>)}
+                </select>
+              </Field>
+              <Field label={t('Studio badge style')} htmlFor={`${uid}-studiostyle`}>
+                <select id={`${uid}-studiostyle`} className="select" value={config.studioStyle}
+                  onChange={e => onUpdate('studioStyle', e.target.value)}>
+                  {LOGO_STYLE_OPTIONS.map(o => <option key={o.id} value={o.id}>{t(o.label)}</option>)}
+                </select>
+              </Field>
+              <ToggleRow
+                label={t('Show two studios')}
+                hint={t('Adds a second studio or network when there is one.')}
+                checked={config.studioMax === 2}
+                onChange={() => onUpdate('studioMax', config.studioMax === 2 ? 0 : 2)}
+              />
+            </>
+          )}
+
+          {config.studio && fine && (
+            <ScaleOffsetFields uid={uid} config={config} onUpdate={onUpdate}
+              scaleKey="studioScale" offXKey="studioOffsetX" offYKey="studioOffsetY" />
+          )}
+
+          <ToggleRow
             label={t('Trending badge')}
             hint={t('Show a trending badge in the top-left corner')}
             checked={config.trending}
@@ -809,6 +845,18 @@ export function DisplayPanel({ uid, mediaType, config, onUpdate, onToggleBadge, 
                   {t('None picked shows every service. Picked ones show in the order you pick them, so pick the one you care about most first.')}
                 </span>
               </div>
+              <Field label={t('Service logos')} htmlFor={`${uid}-provider-logos`}>
+                <select id={`${uid}-provider-logos`} className="select" value={config.providersLogos}
+                  onChange={e => onUpdate('providersLogos', e.target.value)}>
+                  {SERVICE_LOGO_OPTIONS.map(o => <option key={o.id} value={o.id}>{t(o.label)}</option>)}
+                </select>
+              </Field>
+              <Field label={t('Service logo style')} htmlFor={`${uid}-provider-style`}>
+                <select id={`${uid}-provider-style`} className="select" value={config.providersStyle}
+                  onChange={e => onUpdate('providersStyle', e.target.value)}>
+                  {LOGO_STYLE_OPTIONS.map(o => <option key={o.id} value={o.id}>{t(o.label)}</option>)}
+                </select>
+              </Field>
               <Field label={t('Most services shown')} htmlFor={`${uid}-provider-max`} hint={t('1 to 5. Blank shows up to 5.')}>
                 <input id={`${uid}-provider-max`} className="input" type="number" inputMode="numeric"
                   min={1} max={5} step={1} value={config.providersMax || ''} placeholder="5"

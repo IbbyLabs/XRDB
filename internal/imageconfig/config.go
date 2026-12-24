@@ -242,6 +242,21 @@ type Config struct {
 	ProvidersAllow []string `json:"providersAllow,omitempty"`
 	// ProvidersMax caps how many chips draw, 1-5; 0 = 5.
 	ProvidersMax int `json:"providersMax,omitempty"`
+	// ProvidersLogos is "full" for each service's wordmark; "" is its square icon.
+	ProvidersLogos string `json:"providersLogos,omitempty"`
+	// ProvidersStyle is glass | plain; "" is the tile.
+	ProvidersStyle string `json:"providersStyle,omitempty"`
+	// Studio draws the logo of the studio behind a title, or a show's network.
+	Studio bool `json:"studio,omitempty"`
+	// StudioPos is tl|tr|bl|br|tc|bc; "" = tl.
+	StudioPos string `json:"studioPos,omitempty"`
+	// StudioMax is how many logos draw, 1 or 2; 0 = 1.
+	StudioMax int `json:"studioMax,omitempty"`
+	// StudioStyle is glass | plain; "" is the tile.
+	StudioStyle   string `json:"studioStyle,omitempty"`
+	StudioScale   int    `json:"studioScale,omitempty"`
+	StudioOffsetX int    `json:"studioOffsetX,omitempty"`
+	StudioOffsetY int    `json:"studioOffsetY,omitempty"`
 	// ProvidersSubscriptionOnly drops services that only rent the title.
 	ProvidersSubscriptionOnly bool   `json:"providersSubscriptionOnly,omitempty"`
 	ProviderBadgeScale        int    `json:"providerBadgeScale,omitempty"`
@@ -951,6 +966,15 @@ type raw struct {
 	ProvidersLayout               *string   `json:"providersLayout"`
 	ProvidersAllow                *[]string `json:"providersAllow"`
 	ProvidersMax                  *int      `json:"providersMax"`
+	ProvidersLogos                *string   `json:"providersLogos"`
+	ProvidersStyle                *string   `json:"providersStyle"`
+	Studio                        *bool     `json:"studio"`
+	StudioPos                     *string   `json:"studioPos"`
+	StudioMax                     *int      `json:"studioMax"`
+	StudioStyle                   *string   `json:"studioStyle"`
+	StudioScale                   *int      `json:"studioScale"`
+	StudioOffsetX                 *int      `json:"studioOffsetX"`
+	StudioOffsetY                 *int      `json:"studioOffsetY"`
 	ProvidersSubscriptionOnly     *bool     `json:"providersSubscriptionOnly"`
 	ProviderBadgeScale            *int      `json:"providerBadgeScale"`
 	ProviderBadgeOffsetX          *int      `json:"providerBadgeOffsetX"`
@@ -1502,6 +1526,44 @@ func Parse(data json.RawMessage) Config {
 	if r.ProvidersMax != nil && *r.ProvidersMax != 0 {
 		cfg.ProvidersMax = clampInt(*r.ProvidersMax, 1, 5)
 	}
+	if r.ProvidersLogos != nil {
+		switch strings.ToLower(strings.TrimSpace(*r.ProvidersLogos)) {
+		case "full":
+			cfg.ProvidersLogos = "full"
+		case "icon", "icons":
+			cfg.ProvidersLogos = ""
+		}
+	}
+	if r.ProvidersStyle != nil {
+		if v, ok := logoStyle(*r.ProvidersStyle); ok {
+			cfg.ProvidersStyle = v
+		}
+	}
+	if r.Studio != nil {
+		cfg.Studio = *r.Studio
+	}
+	if r.StudioPos != nil {
+		if p := sixPos(*r.StudioPos); p != "" {
+			cfg.StudioPos = p
+		}
+	}
+	if r.StudioMax != nil && *r.StudioMax != 0 {
+		cfg.StudioMax = clampInt(*r.StudioMax, 1, 2)
+	}
+	if r.StudioStyle != nil {
+		if v, ok := logoStyle(*r.StudioStyle); ok {
+			cfg.StudioStyle = v
+		}
+	}
+	if r.StudioScale != nil && *r.StudioScale != 0 {
+		cfg.StudioScale = clampInt(*r.StudioScale, 70, 400)
+	}
+	if r.StudioOffsetX != nil {
+		cfg.StudioOffsetX = clampInt(*r.StudioOffsetX, -1200, 1200)
+	}
+	if r.StudioOffsetY != nil {
+		cfg.StudioOffsetY = clampInt(*r.StudioOffsetY, -1200, 1200)
+	}
 	if r.ProvidersSubscriptionOnly != nil {
 		cfg.ProvidersSubscriptionOnly = *r.ProvidersSubscriptionOnly
 	}
@@ -2050,6 +2112,17 @@ func sixPos(v string) string {
 	// Fold the separators v2 used so one table covers every spelling.
 	folded := strings.NewReplacer("-", "", "_", "", " ", "").Replace(v)
 	return sixPosAliases[folded]
+}
+
+// logoStyle reads the surface behind a service or studio logo: glass, plain, or "" for the tile.
+func logoStyle(v string) (style string, ok bool) {
+	switch v = strings.ToLower(strings.TrimSpace(v)); v {
+	case "glass", "plain":
+		return v, true
+	case "tile":
+		return "", true
+	}
+	return "", false
 }
 
 func parseQuality(cfg *Config, r *raw) {
@@ -2941,6 +3014,15 @@ func CacheKey(cfg Config) string {
 		ProvidersLayout               string         `json:"providersLayout,omitempty"`
 		ProvidersAllow                []string       `json:"providersAllow,omitempty"`
 		ProvidersMax                  int            `json:"providersMax,omitempty"`
+		ProvidersLogos                string         `json:"providersLogos,omitempty"`
+		ProvidersStyle                string         `json:"providersStyle,omitempty"`
+		Studio                        bool           `json:"studio,omitempty"`
+		StudioPos                     string         `json:"studioPos,omitempty"`
+		StudioMax                     int            `json:"studioMax,omitempty"`
+		StudioStyle                   string         `json:"studioStyle,omitempty"`
+		StudioScale                   int            `json:"studioScale,omitempty"`
+		StudioOffsetX                 int            `json:"studioOffsetX,omitempty"`
+		StudioOffsetY                 int            `json:"studioOffsetY,omitempty"`
 		ProvidersSubscriptionOnly     bool           `json:"providersSubscriptionOnly,omitempty"`
 		ProviderBadgeScale            int            `json:"providerBadgeScale"`
 		ProviderBadgeOffsetX          int            `json:"providerBadgeOffsetX"`
@@ -3089,6 +3171,15 @@ func CacheKey(cfg Config) string {
 		ProvidersLayout:               cfg.ProvidersLayout,
 		ProvidersAllow:                cfg.ProvidersAllow,
 		ProvidersMax:                  cfg.ProvidersMax,
+		ProvidersLogos:                cfg.ProvidersLogos,
+		ProvidersStyle:                cfg.ProvidersStyle,
+		Studio:                        cfg.Studio,
+		StudioPos:                     cfg.StudioPos,
+		StudioMax:                     cfg.StudioMax,
+		StudioStyle:                   cfg.StudioStyle,
+		StudioScale:                   cfg.StudioScale,
+		StudioOffsetX:                 cfg.StudioOffsetX,
+		StudioOffsetY:                 cfg.StudioOffsetY,
 		ProvidersSubscriptionOnly:     cfg.ProvidersSubscriptionOnly,
 		ProviderBadgeScale:            cfg.ProviderBadgeScale,
 		ProviderBadgeOffsetX:          cfg.ProviderBadgeOffsetX,

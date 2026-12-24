@@ -367,6 +367,15 @@ One default differs between the Go parser and the configurator on purpose: the r
 | `artworkPicks` | 10. | (none) | Artwork › Chosen Artwork | Added | New in v4 (FR-250): per-title artwork picks saved on the profile. |  |
 | `action:artworkForTitle` | 10. | (none) | Preview › Title › Artwork | Added | New in v4 (FR-250): opens Choose Artwork for the title on preview. |  |
 | `action:copyLandscapePattern` | 10. | (none) | Install | Added | New in v4: copies the landscape art pattern for AIOMetadata. |  |
+| `studio` | 10. | (none) | Badges › Studio | Added | New in v4 (FR-252): the studio or network logo badge. |  |
+| `studioPos` | 10. | (none) | Badges › Studio | Added | New in v4 (FR-252): where the studio logo sits. |  |
+| `studioMax` | 10. | (none) | Badges › Studio | Added | New in v4 (FR-252): a second studio or network logo. |  |
+| `studioStyle` | 10. | (none) | Badges › Studio | Added | New in v4 (FR-252): the surface behind the studio logo. |  |
+| `studioScale` | 10. | (none) | Badges › Studio › Fine Tuning | Added | New in v4 (FR-252): size. |  |
+| `studioOffsetX` | 10. | (none) | Badges › Studio › Fine Tuning | Added | New in v4 (FR-252): horizontal nudge. |  |
+| `studioOffsetY` | 10. | (none) | Badges › Studio › Fine Tuning | Added | New in v4 (FR-252): vertical nudge. |  |
+| `providersLogos` | 10. | (none) | Quality and Streaming › Where to Watch | Added | New in v4 (FR-253): square icons or each service's full logo. |  |
+| `providersStyle` | 10. | (none) | Quality and Streaming › Where to Watch | Added | New in v4 (FR-253): the surface behind the service logos. |  |
 | `api:lang` | 9b. | "lang or language" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:tmdbKey` | 9b. | "tmdbKey" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |
 | `api:cb` | 9b. | "cb" | API only (Install could document it) | API | Request-level input; v3 has no control for it. |  |

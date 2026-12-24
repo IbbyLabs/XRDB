@@ -95,6 +95,7 @@ func richMeta() provider.MediaMeta {
 			{ID: 337, Name: "Disney Plus"},
 			{ID: 3, Name: "Google Play Movies", Rental: true},
 		},
+		Companies: []provider.Studio{{ID: 3, Name: "Pixar", LogoPath: "/effect-studio-a.png"}, {ID: 1632, Name: "Lionsgate", LogoPath: "/effect-studio-b.png"}},
 		Ratings: []provider.Rating{
 			{Source: "imdb", Value: 8.6, Votes: 1500000, Label: "8.6"},
 			{Source: "tmdb", Value: 8.3, Votes: 32000, Label: "8.3"},
@@ -139,6 +140,8 @@ func maximalConfig() imageconfig.Config {
 	c.AwardsPos = "bc"
 	c.Stinger = true
 	c.StingerPos = "br"
+	c.Studio = true
+	c.StudioPos = "tl"
 	c.Genre = true
 	c.GenrePos = "bl"
 	c.GenreBadgeMode = "both"
@@ -283,6 +286,9 @@ func bareEffectPipeline() *Pipeline {
 }
 
 func effectPipeline() *Pipeline {
+	for i, path := range []string{"/effect-studio-a.png", "/effect-studio-b.png", serviceWordmarks["netflix"], serviceWordmarks["primevideo"], serviceWordmarks["disney+"]} {
+		seedLogo(wideLogoSize, path, wordmark(200+40*i, 60, color.NRGBA{R: 220, G: 30, B: 30, A: 255}))
+	}
 	reg := provider.NewRegistry()
 	// Register the artwork-capable stub under every source name a mutation may
 	// select, so switching artworkSource actually reaches a different provider.
@@ -500,6 +506,11 @@ func keyMutations() map[string]keyOverride {
 		"topRatedPos":       {mut: func(c *imageconfig.Config) { c.TopRatedPos = "br" }},
 		"awardsPos":         {mut: func(c *imageconfig.Config) { c.AwardsPos = "tr" }},
 		"stingerPos":        {mut: func(c *imageconfig.Config) { c.StingerPos = "tl" }},
+		"studioPos":         {mut: func(c *imageconfig.Config) { c.StudioPos = "bl" }},
+		"studioMax":         {mut: func(c *imageconfig.Config) { c.StudioMax = 2 }},
+		"studioStyle":       {mut: func(c *imageconfig.Config) { c.StudioStyle = "plain" }},
+		"providersLogos":    {mut: func(c *imageconfig.Config) { c.ProvidersLogos = "full" }},
+		"providersStyle":    {mut: func(c *imageconfig.Config) { c.ProvidersStyle = "glass" }},
 		"genrePos":          {mut: func(c *imageconfig.Config) { c.GenrePos = "tr" }},
 		"providersPos":      {mut: func(c *imageconfig.Config) { c.ProvidersPos = "tl" }},
 		"providersMax":      {mut: func(c *imageconfig.Config) { c.ProvidersMax = 1 }},
@@ -950,6 +961,7 @@ func TestOverlayMetadataSurvivesEveryArtworkSource(t *testing.T) {
 		"genre":     func(c *imageconfig.Config, on bool) { c.Genre = on },
 		"providers": func(c *imageconfig.Config, on bool) { c.Providers = on },
 		"stinger":   func(c *imageconfig.Config, on bool) { c.Stinger = on },
+		"studio":    func(c *imageconfig.Config, on bool) { c.Studio = on },
 	}
 
 	for _, src := range []string{"fanart", "cinemeta", "omdb"} {

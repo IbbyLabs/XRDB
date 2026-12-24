@@ -200,6 +200,7 @@ func frostBareConfig() imageconfig.Config {
 	c.TopRated = false
 	c.Awards = false
 	c.Stinger = false
+	c.Studio = false
 	c.Genre = false
 	c.Providers = false
 	c.MetaLine = false
@@ -277,6 +278,12 @@ func frostCases() []frostCase {
 		{"awards", func(c *imageconfig.Config) { c.Awards = true }, true},
 		{"stinger", func(c *imageconfig.Config) { c.Stinger = true }, true},
 		{"watch providers", func(c *imageconfig.Config) { c.Providers = true }, true},
+		{"watch provider logos", func(c *imageconfig.Config) {
+			c.Providers = true
+			c.ProvidersLogos = "full"
+			c.ProvidersStyle = "glass"
+		}, true},
+		{"studio", func(c *imageconfig.Config) { c.Studio = true }, true},
 		{"trending", func(c *imageconfig.Config) { c.Trending = true }, true},
 		{"trending rank tab", func(c *imageconfig.Config) {
 			c.Trending = true

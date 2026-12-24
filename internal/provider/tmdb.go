@@ -807,6 +807,8 @@ func (t *TMDB) fetchByTMDBID(ctx context.Context, mediaType, id string, opts Art
 				} `json:"rent"`
 			} `json:"results"`
 		} `json:"watch/providers"`
+		ProductionCompanies []tmdbStudio `json:"production_companies"`
+		Networks            []tmdbStudio `json:"networks"`
 		// Movie keywords live under keywords.keywords; TV under keywords.results.
 		// XRDB reads them only to detect the mid/post-credits stinger tags.
 		Keywords struct {
@@ -1035,7 +1037,27 @@ func (t *TMDB) fetchByTMDBID(ctx context.Context, mediaType, id string, opts Art
 		}
 	}
 
+	meta.Companies = studiosOf(result.ProductionCompanies)
+	meta.Networks = studiosOf(result.Networks)
+
 	return meta, nil
+}
+
+// tmdbStudio is one company or network in a title's answer.
+type tmdbStudio struct {
+	ID       int    `json:"id"`
+	Name     string `json:"name"`
+	LogoPath string `json:"logo_path"`
+}
+
+func studiosOf(in []tmdbStudio) []Studio {
+	var out []Studio
+	for _, s := range in {
+		if s.ID != 0 && s.Name != "" {
+			out = append(out, Studio(s))
+		}
+	}
+	return out
 }
 
 // countSubstitution records one requested->delivered pair and returns how many

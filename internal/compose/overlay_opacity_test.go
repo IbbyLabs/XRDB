@@ -52,6 +52,9 @@ func TestBadgesLeaveThePosterOpaque(t *testing.T) {
 		"stinger": func(b *image.NRGBA) {
 			drawStingerBadge(b, provider.StingerInfo{PostCredits: true}, "bl", 1, newOccupancy(b.Bounds()), stingerBadgeOpts{})
 		},
+		"logo-strip": func(b *image.NRGBA) {
+			drawLogoStrip(b, []logoMark{{label: "Prime"}}, 1, newOccupancy(b.Bounds()), logoStripOpts{size: studioStripSize, pos: "tl"})
+		},
 		"top-rated": func(b *image.NRGBA) {
 			drawTopRatedBadge(b, 3, "tl", 1, newOccupancy(b.Bounds()), topRatedOpts{})
 		},

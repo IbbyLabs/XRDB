@@ -8,7 +8,7 @@ import type { InstanceFeatures } from '@/lib/instance-features';
 import {
   AGE_POS_OPTIONS, AGE_STYLE_OPTIONS, ANIME_GROUPING_OPTIONS, BADGE_FONT_OPTIONS, GENRE_ACCENT_OPTIONS,
   GENRE_CASE_OPTIONS, GENRE_COUNT_OPTIONS, GENRE_LABEL_OPTIONS, GENRE_MODE_OPTIONS, GENRE_POS_OPTIONS,
-  GENRE_STYLE_OPTIONS, RELEASE_CASE_OPTIONS, RELEASE_DATE_FORMAT_OPTIONS, RELEASE_STATUS_STYLE_OPTIONS,
+  GENRE_STYLE_OPTIONS, LOGO_STYLE_OPTIONS, RELEASE_CASE_OPTIONS, RELEASE_DATE_FORMAT_OPTIONS, RELEASE_STATUS_STYLE_OPTIONS,
   SIX_POS_OPTIONS, TOP_RATED_STYLE_OPTIONS, TREND_STYLE_OPTIONS, TREND_TAG_STYLE_OPTIONS,
   TRENDING_RANK_POS_OPTIONS,
 } from '../configurator-types';
@@ -334,6 +334,28 @@ function Stinger() {
   );
 }
 
+function Studio() {
+  const t = useT();
+  const { config, update } = useEdit();
+  return (
+    <Card title={t('Studio')} desc={t('The logo of the studio behind a movie, or the network behind a show. TMDB lists the studios and misses a few, such as A24 on Hereditary.')} toggle="studio">
+      <SetRow label={t('Position')} hint={t('Auto is the top left.')}>
+        <SelectCtl k="studioPos" label={t('Studio Position')} options={SIX_POS_OPTIONS} />
+      </SetRow>
+      <SetRow label={t('Style')} layout="stack" hint={t('Plain drops the background and draws just the logos.')}>
+        <Choice k="studioStyle" label={t('Studio Style')} options={LOGO_STYLE_OPTIONS} />
+      </SetRow>
+      <SetRow label={t('Show Two')} layout="inline" hint={t('Adds a second studio or network when there is one.')}>
+        <OnOff field="studioMax" label={t('Show Two Studios')} value={config.studioMax === 2}
+          onChange={v => update('studioMax', v ? 2 : 0)} />
+      </SetRow>
+      <Fine note={t('3 settings')}>
+        <ScaleOffset scale="studioScale" x="studioOffsetX" y="studioOffsetY" />
+      </Fine>
+    </Card>
+  );
+}
+
 function Trending() {
   const t = useT();
   return (
@@ -393,6 +415,7 @@ export function BadgesSection({ features }: { features?: InstanceFeatures }) {
       <TopRated off={topRatedOff} />
       <Awards />
       <Stinger />
+      <Studio />
       <Trending />
       <TrendingRank />
     </>

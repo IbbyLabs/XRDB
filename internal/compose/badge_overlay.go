@@ -1214,6 +1214,8 @@ type providerBadgeOpts struct {
 	frost        int
 	max          int // 0 = 5
 	column       bool
+	logos        string // "full" = wordmarks
+	style        string // glass | plain; "" = tile
 }
 
 func providerOptsFromConfig(cfg imageconfig.Config) providerBadgeOpts {
@@ -1227,6 +1229,8 @@ func providerOptsFromConfig(cfg imageconfig.Config) providerBadgeOpts {
 		noShadow:     !cfg.BadgeShadow,
 		frost:        cfg.BadgeFrost,
 		max:          cfg.ProvidersMax,
+		logos:        cfg.ProvidersLogos,
+		style:        cfg.ProvidersStyle,
 	}
 }
 
@@ -1273,9 +1277,12 @@ func selectProviders(providers []provider.WatchProvider, cfg imageconfig.Config)
 	return allowed
 }
 
-func drawProviderBadges(base *image.NRGBA, providers []provider.WatchProvider, scale float64, occ *occupancy, opts providerBadgeOpts) {
+func drawProviderBadges(base *image.NRGBA, providers []provider.WatchProvider, scale float64, occ *occupancy, opts providerBadgeOpts) bool {
 	if len(providers) == 0 {
-		return
+		return true
+	}
+	if opts.logos == "full" {
+		scale = capStripScale(scale, base.Bounds().Dy(), serviceWordmarkSize)
 	}
 	if opts.scalePercent != 0 {
 		scale *= float64(opts.scalePercent) / 100
@@ -1284,7 +1291,7 @@ func drawProviderBadges(base *image.NRGBA, providers []provider.WatchProvider, s
 	ensureFaces()
 	face := labelFaceFor(scale)
 	if face == nil {
-		return
+		return true
 	}
 
 	// An optional custom tile colour behind the chips.
@@ -1294,12 +1301,18 @@ func drawProviderBadges(base *image.NRGBA, providers []provider.WatchProvider, s
 	}
 
 	shown := dedupeProviders(providers)
+	if opts.logos == "full" {
+		shown = oneWordmarkEach(shown)
+	}
 	limit := 5
 	if opts.max > 0 && opts.max < limit {
 		limit = opts.max
 	}
 	if len(shown) > limit {
 		shown = shown[:limit]
+	}
+	if opts.logos != "" || opts.style != "" {
+		return drawServiceLogos(base, shown, scale, occ, opts)
 	}
 
 	s := func(v float64) int { return int(v*scale + 0.5) }
@@ -1460,6 +1473,7 @@ func drawProviderBadges(base *image.NRGBA, providers []provider.WatchProvider, s
 			x += c.w + gap
 		}
 	}
+	return true
 }
 
 // columnChipX aligns a stacked chip to the strip's anchored edge.

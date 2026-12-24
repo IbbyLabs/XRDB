@@ -58,8 +58,8 @@ func fetchLogoVia(t *testing.T, path string, body []byte) *image.NRGBA {
 	logoClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return okResponse(body), nil
 	})}
-	t.Cleanup(func() { logoClient = old; logoCache.Delete(path) })
-	logoCache.Delete(path)
+	t.Cleanup(func() { logoClient = old; logoCache.Delete(iconLogoSize + path) })
+	logoCache.Delete(iconLogoSize + path)
 	return fetchProviderLogo(path)
 }
 

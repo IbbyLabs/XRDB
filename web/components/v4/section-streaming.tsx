@@ -3,8 +3,8 @@
 import { useT } from '@/lib/i18n';
 import { msg } from '@/lib/i18n-msg';
 import {
-  QUALITY_BADGE_OPTIONS, QUALITY_BEST_TIERS, QUALITY_MODE_OPTIONS, QUALITY_STYLE_OPTIONS, SIX_POS_OPTIONS,
-  suppressedQualityBadges,
+  LOGO_STYLE_OPTIONS, QUALITY_BADGE_OPTIONS, QUALITY_BEST_TIERS, QUALITY_MODE_OPTIONS, QUALITY_STYLE_OPTIONS,
+  SERVICE_LOGO_OPTIONS, SIX_POS_OPTIONS, suppressedQualityBadges,
 } from '../configurator-types';
 import { STREAMING_SERVICES } from '../configurator-display';
 import type { ConfiguratorState } from '../configurator-state';
@@ -37,6 +37,12 @@ function WhereToWatch() {
             );
           })}
         </div>
+      </SetRow>
+      <SetRow label={t('Logos')} layout="stack" hint={t('Full Logos spells out each name, so fewer fit side by side.')}>
+        <Choice k="providersLogos" label={t('Service Logos')} options={SERVICE_LOGO_OPTIONS} />
+      </SetRow>
+      <SetRow label={t('Style')} layout="stack" hint={t('Plain drops the background and draws just the logos.')}>
+        <Choice k="providersStyle" label={t('Service Logo Style')} options={LOGO_STYLE_OPTIONS} />
       </SetRow>
       <SetRow label={t('Most Services Shown')} hint={t('1 to 5. Blank shows up to 5.')}>
         <input className="input short" type="number" inputMode="numeric" min={1} max={5} step={1} placeholder="5"

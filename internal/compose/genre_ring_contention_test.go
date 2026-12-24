@@ -96,6 +96,7 @@ var inelasticOverlays = []string{
 	"drawQualityBadges",
 	"drawReleaseBadge",
 	"drawStingerBadge",
+	"drawStudioBadge",
 	"drawTopRatedBadge",
 	"drawTrendingRankTab",
 	"drawCleanGenreBand",

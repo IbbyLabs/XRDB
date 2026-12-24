@@ -1790,6 +1790,18 @@ func (p *Pipeline) Render(ctx context.Context, req Request) (*Result, error) {
 	if req.Config.Stinger && meta.Stinger.Has() {
 		drawStingerBadge(composed, meta.Stinger, req.Config.StingerPos, scale, occ, stingerOptsFromConfig(req.Config))
 	}
+	logosHeldBack := func() {
+		p.log().WarnContext(ctx, "A studio or service logo could not be fetched; serving the artwork without it",
+			"id", logging.RequestID(ctx), "media_id", req.MediaID)
+		result.Degraded = true
+		result.DegradedByUs = false
+		result.FaultRetryIn = 0
+	}
+	if req.Config.Studio {
+		if !drawStudioBadge(composed, meta, scale, occ, req.Config) {
+			logosHeldBack()
+		}
+	}
 	if trendRanked && req.Config.TrendingTagStyle == "pill" {
 		drawTrendingRankTab(composed, occ, trendRank, req.Config, scale)
 	}
@@ -1805,7 +1817,9 @@ func (p *Pipeline) Render(ctx context.Context, req Request) (*Result, error) {
 		drawGenreBadge(composed, meta.Genres, req.Config.GenrePos, scale, occ, genreOptsFromConfig(req.Config, meta.IsAnime, statedContentKind(req)))
 	}
 	if req.Config.Providers && len(meta.WatchProviders) > 0 {
-		drawProviderBadges(composed, selectProviders(meta.WatchProviders, req.Config), scale, occ, providerOptsFromConfig(req.Config))
+		if !drawProviderBadges(composed, selectProviders(meta.WatchProviders, req.Config), scale, occ, providerOptsFromConfig(req.Config)) {
+			logosHeldBack()
+		}
 	}
 	if req.Config.AggregateBar {
 		drawAggregateBar(req.MediaType, composed, allRatings, req.Config, meta.Genres, meta.IsAnime)
@@ -2843,7 +2857,8 @@ func (p *Pipeline) enrichMetaForOverlays(ctx context.Context, req Request, meta 
 	// empty and the badge never draws.
 	needsStinger := req.Config.Stinger && !meta.Stinger.Has()
 	needsRelease := req.Config.ReleaseStatus && meta.ReleaseStatus == "" && meta.UpcomingRelease.Kind == ""
-	if !needsRating && !needsGenres && !needsProviders && !needsStinger && !needsRelease && !needsYear {
+	needsStudio := req.Config.Studio && len(meta.Companies) == 0 && len(meta.Networks) == 0
+	if !needsRating && !needsGenres && !needsProviders && !needsStinger && !needsStudio && !needsRelease && !needsYear {
 		return
 	}
 	tmdb := p.providers.Get("tmdb")
@@ -2874,6 +2889,9 @@ func (p *Pipeline) enrichMetaForOverlays(ctx context.Context, req Request, meta 
 	}
 	if needsStinger {
 		meta.Stinger = extra.Stinger
+	}
+	if needsStudio {
+		meta.Companies, meta.Networks = extra.Companies, extra.Networks
 	}
 	if needsYear {
 		meta.Year = extra.Year

@@ -14,74 +14,110 @@ import (
 )
 
 const (
-	tmdbLogoBase          = "https://image.tmdb.org/t/p/w185"
+	tmdbLogoHost          = "https://image.tmdb.org/t/p/"
+	iconLogoSize          = "w185"
+	wideLogoSize          = "w500"
 	logoFailureRetryAfter = 10 * time.Minute
 	maxLogoBytes          = 10 << 20
+	maxWideLogos          = 160
 )
 
 type logoCacheEntry struct {
 	img      *image.NRGBA
 	failedAt time.Time
+	outage   bool // the host failed, not the logo
 }
 
 var (
-	logoCache  sync.Map // logo_path → logoCacheEntry
+	logoCache  sync.Map // size + logo_path → logoCacheEntry
 	logoClient = &http.Client{Timeout: 3 * time.Second}
+
+	wideLogoMu   sync.Mutex
+	wideLogoKeys []string // oldest first
 )
+
+// storeLogo caches an entry, dropping the oldest wide logo past maxWideLogos.
+func storeLogo(size, logoPath string, entry logoCacheEntry) {
+	key := size + logoPath
+	if size != wideLogoSize {
+		logoCache.Store(key, entry)
+		return
+	}
+	wideLogoMu.Lock()
+	defer wideLogoMu.Unlock()
+	if _, had := logoCache.Swap(key, entry); had {
+		return
+	}
+	wideLogoKeys = append(wideLogoKeys, key)
+	if len(wideLogoKeys) > maxWideLogos {
+		logoCache.Delete(wideLogoKeys[0])
+		wideLogoKeys = wideLogoKeys[1:]
+	}
+}
 
 // fetchProviderLogo downloads and caches a TMDB provider logo by its path.
 // Returns nil on any error so callers fall back to text rendering.
 // Failed lookups are retried after logoFailureRetryAfter to handle transient errors.
 func fetchProviderLogo(logoPath string) *image.NRGBA {
+	img, _ := fetchTMDBLogo(iconLogoSize, logoPath)
+	return img
+}
+
+// fetchTMDBLogo is fetchProviderLogo at a chosen TMDB image size. outage is true
+// when the image is missing because TMDB could not be reached.
+func fetchTMDBLogo(size, logoPath string) (img *image.NRGBA, outage bool) {
 	if logoPath == "" {
-		return nil
+		return nil, false
 	}
-	if v, ok := logoCache.Load(logoPath); ok {
+	key := size + logoPath
+	if v, ok := logoCache.Load(key); ok {
 		entry := v.(logoCacheEntry)
 		if entry.img != nil {
-			return entry.img
+			return entry.img, false
 		}
 		if time.Since(entry.failedAt) < logoFailureRetryAfter {
-			return nil
+			return nil, entry.outage
 		}
 		// Retry window elapsed — fall through to re-fetch.
 	}
 
-	resp, err := logoClient.Get(tmdbLogoBase + logoPath)
+	resp, err := logoClient.Get(tmdbLogoHost + size + logoPath)
 	if err != nil || resp.StatusCode != 200 {
+		outage := true
 		if resp != nil {
 			resp.Body.Close()
+			outage = resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
 		}
-		logoCache.Store(logoPath, logoCacheEntry{failedAt: time.Now()})
-		return nil
+		storeLogo(size, logoPath, logoCacheEntry{failedAt: time.Now(), outage: outage})
+		return nil, outage
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxLogoBytes+1))
 	if err != nil {
-		logoCache.Store(logoPath, logoCacheEntry{failedAt: time.Now()})
-		return nil
+		storeLogo(size, logoPath, logoCacheEntry{failedAt: time.Now(), outage: true})
+		return nil, true
 	}
 	if len(body) > maxLogoBytes {
 		slog.Warn("A provider logo exceeded the size cap", "logo_path", logoPath, "cap_bytes", maxLogoBytes)
-		logoCache.Store(logoPath, logoCacheEntry{failedAt: time.Now()})
-		return nil
+		storeLogo(size, logoPath, logoCacheEntry{failedAt: time.Now()})
+		return nil, false
 	}
 	if err := checkImagePixels(body); err != nil {
 		slog.Warn("A provider logo was refused before decoding", "logo_path", logoPath, "error", err)
-		logoCache.Store(logoPath, logoCacheEntry{failedAt: time.Now()})
-		return nil
+		storeLogo(size, logoPath, logoCacheEntry{failedAt: time.Now()})
+		return nil, false
 	}
 
 	src, _, err := image.Decode(bytes.NewReader(body))
 	if err != nil {
-		logoCache.Store(logoPath, logoCacheEntry{failedAt: time.Now()})
-		return nil
+		storeLogo(size, logoPath, logoCacheEntry{failedAt: time.Now()})
+		return nil, false
 	}
 
 	nrgba := imageToNRGBA(src)
-	logoCache.Store(logoPath, logoCacheEntry{img: nrgba})
-	return nrgba
+	storeLogo(size, logoPath, logoCacheEntry{img: nrgba})
+	return nrgba, false
 }
 
 // imageToNRGBA converts any image.Image to *image.NRGBA with pre-multiplied

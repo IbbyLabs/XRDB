@@ -222,6 +222,18 @@ export const QUALITY_STYLE_OPTIONS = [
   { id: 'tile',    label: msg('Tile')  },
 ] as const;
 
+/** The surface behind a studio or full service logo. */
+export const LOGO_STYLE_OPTIONS = [
+  { id: 'glass', label: msg('Glass') },
+  { id: 'plain', label: msg('Plain') },
+  { id: '',      label: msg('Tile')  },
+] as const;
+
+export const SERVICE_LOGO_OPTIONS = [
+  { id: '',     label: msg('Icons')      },
+  { id: 'full', label: msg('Full Logos') },
+] as const;
+
 export const RELEASE_STATUS_STYLE_OPTIONS = [
   { id: '',       label: msg('Accent')  },
   { id: 'glass',  label: msg('Glass')   },
@@ -504,6 +516,13 @@ export interface ConfigState {
   stingerScale: number;
   stingerOffsetX: number;
   stingerOffsetY: number;
+  studio: boolean;
+  studioPos: string; // 'inherit' (top left) | six positions
+  studioMax: number; // 1-2; 0 = 1
+  studioStyle: string; // '' tile | 'glass' | 'plain'
+  studioScale: number;
+  studioOffsetX: number;
+  studioOffsetY: number;
   releaseStatusBadgeStyle: string; // glass | square | plain | tile | silver
   releaseStatusTileColor: string; // '#RRGGBB' for the tile style
   ageRatingPos: string;
@@ -527,6 +546,8 @@ export interface ConfigState {
   providersLayout: string; // '' row | 'column'
   providersAllow: string[]; // services to show, most wanted first; [] = all
   providersMax: number; // 1-5; 0 = 5
+  providersLogos: string; // '' icons | 'full'
+  providersStyle: string; // '' tile | 'glass' | 'plain'
   providersSubscriptionOnly: boolean;
   providerBadgeScale: number;
   providerBadgeOffsetX: number;
@@ -765,6 +786,13 @@ export const DEFAULT_CONFIG: ConfigState = {
   stingerScale: 0,
   stingerOffsetX: 0,
   stingerOffsetY: 0,
+  studio: false,
+  studioPos: 'inherit',
+  studioMax: 0,
+  studioStyle: '',
+  studioScale: 0,
+  studioOffsetX: 0,
+  studioOffsetY: 0,
   releaseStatusBadgeStyle: '',
   releaseStatusTileColor: '',
   releaseStatusPos: 'inherit',
@@ -801,6 +829,8 @@ export const DEFAULT_CONFIG: ConfigState = {
   providersLayout: '',
   providersAllow: [],
   providersMax: 0,
+  providersLogos: '',
+  providersStyle: '',
   providersSubscriptionOnly: false,
   providerBadgeScale: 0,
   providerBadgeOffsetX: 0,

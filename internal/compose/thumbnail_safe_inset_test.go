@@ -82,6 +82,7 @@ func TestDefaultRendersArePinnedOnPosterAndThumbnail(t *testing.T) {
 	for _, s := range []string{"poster", "thumbnail"} {
 		for _, l := range []imageconfig.RatingsLayout{imageconfig.LayoutBottom, imageconfig.LayoutRight, imageconfig.LayoutTopBottom} {
 			c := maximalConfig()
+			c.Studio = false
 			c.RatingsLayout = l
 			got := fmt.Sprintf("%x", sha256.Sum256(renderOne(t, p, c, "movie", s)))
 			if key := fmt.Sprintf("%s/%s", s, l); got != want[key] {

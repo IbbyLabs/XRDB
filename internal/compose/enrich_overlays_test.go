@@ -18,6 +18,7 @@ func TestOverlayMetaIsToppedUpFromTMDBForOtherArtworkSources(t *testing.T) {
 		Genres:          []string{"Drama"},
 		WatchProviders:  []provider.WatchProvider{{ID: 8, Name: "Netflix"}},
 		Stinger:         provider.StingerInfo{PostCredits: true},
+		Networks:        []provider.Studio{{ID: 213, Name: "Netflix", LogoPath: "/n.png"}},
 		ReleaseStatus:   "cinemas",
 		UpcomingRelease: provider.UpcomingRelease{Kind: "digital", Date: time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)},
 	}
@@ -30,6 +31,7 @@ func TestOverlayMetaIsToppedUpFromTMDBForOtherArtworkSources(t *testing.T) {
 		{"genre", func(c *imageconfig.Config) { c.Genre = true }, func(m provider.MediaMeta) bool { return len(m.Genres) > 0 }},
 		{"providers", func(c *imageconfig.Config) { c.Providers = true }, func(m provider.MediaMeta) bool { return len(m.WatchProviders) > 0 }},
 		{"stinger", func(c *imageconfig.Config) { c.Stinger = true }, func(m provider.MediaMeta) bool { return m.Stinger.Has() }},
+		{"studio", func(c *imageconfig.Config) { c.Studio = true }, func(m provider.MediaMeta) bool { return len(m.Networks) > 0 }},
 		{"release status", func(c *imageconfig.Config) { c.ReleaseStatus = true }, func(m provider.MediaMeta) bool {
 			return m.ReleaseStatus == "cinemas" && m.UpcomingRelease.Kind == "digital"
 		}},

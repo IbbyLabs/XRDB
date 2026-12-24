@@ -30,6 +30,13 @@ type WatchProvider struct {
 	Rental   bool   // offered to rent rather than in a subscription
 }
 
+// Studio is a production company or television network behind a title.
+type Studio struct {
+	ID       int    // TMDB company or network id
+	Name     string // e.g. "Marvel Studios"
+	LogoPath string // TMDB logo_path (may be empty)
+}
+
 // MediaMeta holds the metadata for a piece of media fetched from a provider.
 type MediaMeta struct {
 	// EpisodeName is the episode's title on TMDB, set when the request named an
@@ -101,6 +108,8 @@ type MediaMeta struct {
 	Genres          []string        // e.g. ["Action","Drama"] (may be empty)
 	IsAnime         bool            // the title matched the anime ID mapping
 	WatchProviders  []WatchProvider // streaming/rental services (may be empty)
+	Companies       []Studio        // production companies, in TMDB's order
+	Networks        []Studio        // television networks; empty for films
 	// TopRatedRank is the title's place in the locally computed top-rated film
 	// ranking, or 0 when it does not place. See imdb_toprated.go for why this
 	// is XRDB's own ranking rather than IMDb's published list.
