@@ -58,6 +58,7 @@ func TestTitleStudiosPicksTheNamePeopleKnow(t *testing.T) {
 		"a show leads with its network":   {provider.MediaMeta{Companies: []provider.Studio{columbia}, Networks: []provider.Studio{netflix}}, 2, []string{"Netflix", "Columbia Pictures"}},
 		"anime leads with its studio":     {provider.MediaMeta{IsAnime: true, Companies: []provider.Studio{columbia}, Networks: []provider.Studio{netflix}}, 1, []string{"Columbia Pictures"}},
 		"two names with no latin letters": {provider.MediaMeta{Networks: []provider.Studio{{ID: 1, Name: "テレビ東京", LogoPath: "/t.png"}, {ID: 2, Name: "フジテレビ", LogoPath: "/j.png"}}}, 2, []string{"テレビ東京", "フジテレビ"}},
+		"a Marvel show leads with Marvel": {provider.MediaMeta{Companies: []provider.Studio{columbia, marvel}, Networks: []provider.Studio{netflix}}, 1, []string{"Marvel Studios"}},
 		"nothing for an unknown":          {provider.MediaMeta{Companies: []provider.Studio{financier}}, 2, nil},
 		"a studio without artwork":        {provider.MediaMeta{Companies: []provider.Studio{{ID: 3, Name: "Pixar"}, columbia}}, 1, []string{"Columbia Pictures"}},
 	} {

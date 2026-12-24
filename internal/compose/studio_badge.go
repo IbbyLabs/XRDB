@@ -52,6 +52,13 @@ var knownStudios = []int{
 	7,      // DreamWorks Pictures
 }
 
+// aheadOfNetworks are the studios a show is known by over the network it airs on.
+var aheadOfNetworks = map[int]bool{
+	marvelStudios: true,
+	3:             true, // Pixar
+	1:             true, // Lucasfilm
+}
+
 // marvelStudios has lettering cut out of a solid block.
 const marvelStudios = 420
 
@@ -63,8 +70,8 @@ var studioRank = func() map[int]int {
 	return rank
 }()
 
-// titleStudios picks up to limit logos. A show leads with its network, anime and
-// movies with their best known studio.
+// titleStudios picks up to limit logos. A show leads with its network unless it is
+// anime or by one of aheadOfNetworks, and a movie with its best known studio.
 func titleStudios(meta *provider.MediaMeta, limit int) []provider.Studio {
 	var known []provider.Studio
 	for _, c := range meta.Companies {
@@ -74,7 +81,7 @@ func titleStudios(meta *provider.MediaMeta, limit int) []provider.Studio {
 	}
 	sort.SliceStable(known, func(i, j int) bool { return studioRank[known[i].ID] < studioRank[known[j].ID] })
 	ranked := slices.Concat(meta.Networks, known)
-	if meta.IsAnime {
+	if meta.IsAnime || len(known) > 0 && aheadOfNetworks[known[0].ID] {
 		ranked = slices.Concat(known, meta.Networks)
 	}
 	var out []provider.Studio
