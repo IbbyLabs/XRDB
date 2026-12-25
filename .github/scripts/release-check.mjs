@@ -26,9 +26,12 @@ export const highestTag = (tags) => tags.filter((tag) => /^v\d+\.\d+\.\d+$/.test
 
 export const tags = () => run('git', ['tag', '--list', 'v*']).split('\n');
 
+/** The newest pull request from this repository; a fork can use the same branch name. */
+export const ownPr = (found) => found.find((pr) => !pr.isCrossRepository) || null;
+
 export function releasePr(branch, state) {
-  const found = JSON.parse(gh('pr', 'list', '--head', `release-please--branches--${branch}`, '--base', branch, '--state', state, '--limit', '1', '--json', 'number,title,body,isDraft,comments'));
-  return found[0] || null;
+  const found = JSON.parse(gh('pr', 'list', '--head', `release-please--branches--${branch}`, '--base', branch, '--state', state, '--limit', '100', '--json', 'number,title,body,isDraft,comments,isCrossRepository'));
+  return ownPr(found);
 }
 
 function merged(branch) {
