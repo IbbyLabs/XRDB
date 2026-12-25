@@ -53,6 +53,8 @@ type Profile struct {
 	Preview *Preview `json:"preview,omitempty"`
 	// ArtworkPicks are images the owner chose for single titles.
 	ArtworkPicks []ArtworkPick `json:"artworkPicks,omitempty"`
+	// KeepArtworkPicks makes Update leave the stored picks alone.
+	KeepArtworkPicks bool `json:"-"`
 	// VersionToken changes whenever the profile is edited. Artwork URLs carry
 	// it so an edit produces a different URL: Stremio caches poster images for
 	// 24-48h client-side no matter what TTL the server sends, so changing the
@@ -194,6 +196,9 @@ func (s *Store) ValidateUpdate(p *Profile) error {
 		return fmt.Errorf("%w: invalid config: %w", ErrInvalidProfile, err)
 	}
 	if _, err := validateAlias(p.Alias); err != nil {
+		return err
+	}
+	if _, err := ValidateArtworkPicks(p.ArtworkPicks); err != nil {
 		return err
 	}
 	return nil
@@ -433,16 +438,17 @@ func (s *Store) Update(p *Profile) error {
 	if err != nil {
 		return err
 	}
-	p.ArtworkPicks, err = ValidateArtworkPicks(p.ArtworkPicks)
-	if err != nil {
-		return err
-	}
-	picks, err := encodeArtworkPicks(p.ArtworkPicks)
-	if err != nil {
-		return err
+	var picks any // nil keeps the stored picks
+	if !p.KeepArtworkPicks {
+		if p.ArtworkPicks, err = ValidateArtworkPicks(p.ArtworkPicks); err != nil {
+			return err
+		}
+		if picks, err = encodeArtworkPicks(p.ArtworkPicks); err != nil {
+			return err
+		}
 	}
 	res, err := s.db.Exec(
-		`UPDATE profiles SET name = ?, alias = ?, uuid = ?, config = ?, updated_at = ?, password_hash = ?, provider_keys = ?, preview = ?, artwork_picks = ?
+		`UPDATE profiles SET name = ?, alias = ?, uuid = ?, config = ?, updated_at = ?, password_hash = ?, provider_keys = ?, preview = ?, artwork_picks = COALESCE(?, artwork_picks)
 		 WHERE id = ?`,
 		p.Name, p.Alias, p.UUID, string(cfg), now, p.PasswordHash, sealedKeys, preview, picks, p.ID,
 	)
