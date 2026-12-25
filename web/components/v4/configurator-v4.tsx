@@ -115,7 +115,7 @@ export function ConfiguratorV4() {
   const pr = useProfile({
     configs: s.configs, mediaType: s.mediaType, mediaId: s.mediaId, mediaTitle: s.mediaTitle,
     loaded: s.loadedProfile, setLoaded: s.setLoadedProfile, onLoadConfigs: s.handleLoadConfigs,
-    onLoadPreview: s.handleLoadPreview, flash: s.flash,
+    onLoadPreview: s.handleLoadPreview, flash: s.flash, keysWaitForSave: true,
   });
 
   const goTo = useCallback((id: Route) => {

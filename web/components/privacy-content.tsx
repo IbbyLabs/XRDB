@@ -5,7 +5,7 @@ import { useT, useRich } from '@/lib/i18n';
 import type { RichTags } from '@/lib/i18n';
 import { ReadPage } from './v4/pages/read';
 
-const LAST_UPDATED = '28 November 2026';
+const LAST_UPDATED = '25 December 2026';
 
 const CONTACT: RichTags = {
   email: c => <a href={`mailto:${BRAND_PRIVACY_EMAIL}`}>{c}</a>,
@@ -71,6 +71,7 @@ export function PrivacyContent() {
         { id: 'services', title: t('Other Services'), body: (
           <>
               <p>{t('To build artwork, the server asks outside services for a title’s artwork, ratings and details, such as TMDB, Fanart.tv, MDBList, OMDb, Trakt, SIMKL, AniList, Kitsu, MyAnimeList, AlloCiné, Filmweb, Wikidata and PMDB. These requests name the title and carry XRDB’s API key, or your own if your profile has one. They do not include your address or anything else about you.')}</p>
+              <p>{t('XRDB also asks MediUX for artwork. When you choose artwork for a title, your browser loads the previews straight from TMDB, Fanart.tv and MediUX, so those services see your IP address. Your choices are saved with your profile.')}</p>
               <p>{t('For a profile with watched progress on, XRDB reads your progress from Trakt with your token, or from MDBList with your key, as described above.')}</p>
               <p>{t('The one-click AIOMetadata install sends your AIOMetadata ID and password to the AIOMetadata instance you choose, to add XRDB’s artwork links to your configuration there. XRDB does not store them.')}</p>
               <p>{t('The hosted instance is served through Cloudflare, so your requests pass through Cloudflare on their way to XRDB.')}</p>
