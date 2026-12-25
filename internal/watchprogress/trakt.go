@@ -284,11 +284,28 @@ func (c *TraktClient) Refresh(ctx context.Context, refreshToken string) (Tokens,
 	case http.StatusOK:
 		return decodeTokens(resp.Body)
 	case http.StatusBadRequest, http.StatusUnauthorized:
-		return Tokens{}, ErrInvalidGrant
+		if !blamesClient(resp.Body) {
+			return Tokens{}, ErrInvalidGrant
+		}
 	case http.StatusTooManyRequests:
 		return Tokens{}, &RateLimitedError{Service: "trakt", RetryAfter: retryAfter(resp.Header)}
 	}
 	return Tokens{}, &StatusError{Service: "trakt", Path: req.URL.Path, Status: resp.StatusCode}
+}
+
+// blamesClient reports whether an OAuth refusal is about this server's own credentials or request, not the owner's token.
+func blamesClient(body io.Reader) bool {
+	var refusal struct {
+		Error string `json:"error"`
+	}
+	if err := json.NewDecoder(io.LimitReader(body, 4096)).Decode(&refusal); err != nil {
+		return false
+	}
+	switch refusal.Error {
+	case "invalid_client", "unauthorized_client", "invalid_request", "unsupported_grant_type":
+		return true
+	}
+	return false
 }
 
 // Revoke ends the access token at Trakt.
