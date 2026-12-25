@@ -178,10 +178,15 @@ func (g Gate) Every(ctx context.Context, every time.Duration, atStart bool, job 
 		if _, ok := g.Wait(ctx, job); !ok {
 			return
 		}
-		run()
+		if !g.Window.set {
+			run()
+		}
 	}
 	tick, stop := g.ticker(every)
 	defer stop()
+	if atStart && g.Window.set {
+		run()
+	}
 	for {
 		select {
 		case <-ctx.Done():
