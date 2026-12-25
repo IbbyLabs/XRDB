@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addEntry, fixEntry, nextPatch, pickedFrom, withoutReleased } from './release-notes.mjs';
+import { addEntry, fixEntry, newestEntry, nextPatch, pickedFrom, withoutReleased } from './release-notes.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -17,6 +17,12 @@ test('the entry lists each fix by its commit on main, in the usual layout', () =
   const text = fixEntry({ version: '4.2.1', previous: '4.2.0', day: '2026-12-21', repo, commits: [{ sha: A, subject: 'fix(web): stop the menu closing (BUG-9)' }, { sha: B, subject: 'perf: draw faster' }] });
   assert.equal(text, `## [4.2.1](https://github.com/${repo}/compare/v4.2.0...v4.2.1) (2026-12-21)\n\n\n### Fixed\n\n* **web:** stop the menu closing (BUG-9) ([aaaaaaa](https://github.com/${repo}/commit/${A}))\n\n\n### Performance\n\n* draw faster ([bbbbbbb](https://github.com/${repo}/commit/${B}))`);
   assert.throws(() => fixEntry({ version: '4.2.1', previous: '4.2.0', day: '', repo, commits: [{ sha: A, subject: 'feat: new' }] }), /not a fix/);
+});
+
+test('a plain line can go under the heading', () => {
+  const text = fixEntry({ version: '4.2.1', previous: '4.2.0', day: '2026-12-21', repo, commits: [{ sha: A, subject: 'fix: one' }], intro: 'Please update.' });
+  assert.match(text, /\(2026-12-21\)\n\nPlease update\.\n\n\n### Fixed\n\n\* one /);
+  assert.match(newestEntry(addEntry('# Changelog\n\n## [4.2.0](x) (d)\n', text)), /Please update\./);
 });
 
 test('a new entry goes above the older ones', () => {

@@ -3,6 +3,7 @@
 // It runs every test: on a shared machine, put `systemd-run --user --scope -p MemoryMax=4G nice -n 10` in front.
 //   node .github/scripts/fix-release.mjs SHA...                 tries the fixes on the last release and runs every test
 //   node .github/scripts/fix-release.mjs SHA... --publish       does the same, then releases it and records it on main
+//   add --intro 'WORDS' to either for a plain line above the list
 //   node .github/scripts/fix-release.mjs --record vX.Y.Z        records a fix release on main, if that step failed
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -70,7 +71,7 @@ function record(tag) {
   });
 }
 
-function release(shas, publish) {
+function release(shas, publish, intro) {
   git('.', 'fetch', '--quiet', 'origin', 'main', VERSION_TAGS);
   const last = highestTag(tags());
   const version = nextPatch(last);
@@ -78,7 +79,7 @@ function release(shas, publish) {
   const fixes = chosen(shas, last);
   inWorktree(last, (dir) => {
     for (const { sha } of fixes) git(dir, 'cherry-pick', '-x', sha);
-    const entry = fixEntry({ version, previous: last.slice(1), day: londonDay(Date.now()), repo: REPO, commits: fixes });
+    const entry = fixEntry({ version, previous: last.slice(1), day: londonDay(Date.now()), repo: REPO, commits: fixes, intro });
     writeVersion(dir, version, entry);
     git(dir, 'commit', '--quiet', '-am', `chore: release ${version}`);
     console.log(`${entry}\n\nRunning every test on ${last} with these fixes`);
@@ -93,8 +94,11 @@ function release(shas, publish) {
 }
 
 const args = process.argv.slice(2);
+const introAt = args.indexOf('--intro');
+const intro = introAt < 0 ? '' : args.splice(introAt, 2)[1]?.trim();
+if (introAt >= 0 && !intro) throw new Error('--intro needs words');
 const publish = args.includes('--publish');
 const rest = args.filter((arg) => arg !== '--publish');
 if (rest[0] === '--record' && /^v\d+\.\d+\.\d+$/.test(rest[1] || '')) record(rest[1]);
-else if (rest.length && rest.every((arg) => /^[0-9a-f]{7,40}$/.test(arg))) release(rest, publish);
+else if (rest.length && rest.every((arg) => /^[0-9a-f]{7,40}$/.test(arg))) release(rest, publish, intro);
 else throw new Error('give the fix commits on main, oldest first');

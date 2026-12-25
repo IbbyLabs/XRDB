@@ -15,13 +15,13 @@ export function parseFix({ sha, subject }) {
   return { sha, type, scope, text };
 }
 
-// commits are { sha, subject }, in the order they were made.
-export function fixEntry({ version, previous, day, repo, commits }) {
+// commits are { sha, subject }, in the order they were made. intro is an optional line under the heading.
+export function fixEntry({ version, previous, day, repo, commits, intro = '' }) {
   const url = `https://github.com/${repo}`;
   const fixes = commits.map(parseFix);
   const line = ({ sha, scope, text }) => `* ${scope ? `**${scope}:** ` : ''}${text} ([${sha.slice(0, 7)}](${url}/commit/${sha}))`;
   const sections = Object.entries(SECTIONS).map(([type, heading]) => [heading, fixes.filter((fix) => fix.type === type)]).filter(([, found]) => found.length);
-  return [`## [${version}](${url}/compare/v${previous}...v${version}) (${day})`, ...sections.map(([heading, found]) => `\n### ${heading}\n\n${found.map(line).join('\n')}`)].join('\n\n').replace(/\n{4,}/g, '\n\n\n');
+  return [`## [${version}](${url}/compare/v${previous}...v${version}) (${day})`, ...(intro ? [intro] : []), ...sections.map(([heading, found]) => `\n### ${heading}\n\n${found.map(line).join('\n')}`)].join('\n\n').replace(/\n{4,}/g, '\n\n\n');
 }
 
 const entryStart = (text) => text.search(/^## \[/m);
