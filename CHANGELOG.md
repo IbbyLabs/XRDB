@@ -2,6 +2,20 @@
 
 All notable changes to XRDB are documented here.
 
+## [4.2.1](https://github.com/IbbyLabs/XRDB/compare/v4.2.0...v4.2.1) (2026-12-25)
+
+Choosing artwork for one title could lose your other saved choices if they hadn't loaded yet. That's fixed, along with five smaller problems. If your server uses an API key, please update.
+
+
+### Fixed
+
+* **profiles:** guard artwork choices like the other profile routes ([347a952](https://github.com/IbbyLabs/XRDB/commit/347a9521ccf6b59f9f9a23ca4a6a35ba79b0fcf6))
+* **configurator:** never save over artwork choices that did not load ([8a61f8d](https://github.com/IbbyLabs/XRDB/commit/8a61f8d8db68fe6fe20688f4f5bf4ea4b239439e))
+* **artwork:** bound the choices cache and fall back from a broken pick ([39edb56](https://github.com/IbbyLabs/XRDB/commit/39edb565dc93d533cffbea939699494ffb076f22))
+* **trakt:** keep a link when the refusal is not about its token ([6cf275e](https://github.com/IbbyLabs/XRDB/commit/6cf275e1ad20cc0eb936293daf0f4aa15467de73))
+* **warm:** run a warm that outlasts quiet hours every day ([00059be](https://github.com/IbbyLabs/XRDB/commit/00059beea8ebe0017d733739853fbfc88c6df077))
+* **server:** read CF-Worker only from a trusted proxy ([0f77d72](https://github.com/IbbyLabs/XRDB/commit/0f77d72b58a733111e9f57b4202be7fb80c39c76))
+
 ## [4.2.0](https://github.com/IbbyLabs/XRDB/compare/v4.1.0...v4.2.0) (2026-12-19)
 
 
