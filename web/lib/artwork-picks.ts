@@ -78,11 +78,14 @@ export interface ArtworkPicksChange {
   remove?: ArtworkPickKey[];
 }
 
+const SAVE_TIMEOUT_MS = 30_000;
+
 export async function changeArtworkPicks(id: string, change: ArtworkPicksChange, password?: string): Promise<SavedArtworkPicks> {
   const res = await fetch(`${base()}/profile/${encodeURIComponent(id)}/artwork-picks`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...renderAuthHeaders(), ...profilePasswordHeaders(password) },
     body: JSON.stringify(change),
+    signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
   });
   if (res.status === 401) throw new Error(NEEDS_KEY_OR_PASSWORD);
   if (!res.ok) throw new Error((await res.text()) || `saving artwork picks failed: ${res.status}`);

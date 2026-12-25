@@ -83,6 +83,53 @@ test('two quick removals end with neither choice on the page', async ({ page }) 
   await expect(shown).not.toContainText('Film 2');
 });
 
+test('a waiting save goes to the profile it was made on', async ({ page }) => {
+  const OTHER = '1b2c3d4e5f60718293a4b5c6d7e8f901';
+  await page.addInitScript(() => localStorage.setItem('xrdb-recent-profiles', JSON.stringify([{ key: 'second', name: 'Second' }])));
+  await open(page, () => ({ status: 200, picks: [pick(1), pick(2)] }));
+  await page.route(new RegExp(`/profile/(second|${OTHER})(\\?.*)?$`), route =>
+    route.fulfill({ json: { ...profile, id: OTHER, alias: 'second', artworkPicks: [pick(1), pick(2), pick(9)] } }));
+  const saved: string[] = [];
+  let release = () => {};
+  const held = new Promise<void>(r => { release = r; });
+  await page.route(/\/profile\/[^/]+\/artwork-picks$/, async route => {
+    saved.push(`${new URL(route.request().url()).pathname.split('/')[2]} ${route.request().postDataJSON().remove[0].tmdbId}`);
+    if (saved.length === 1) await held;
+    return route.fulfill({ json: { artworkPicks: [], versionToken: 't4' } });
+  });
+  const shown = page.locator('[data-field="artworkPicks"]');
+  await shown.getByRole('button', { name: /Film 1/ }).last().click();
+  await shown.getByRole('button', { name: /Film 2/ }).last().click();
+  await page.locator('a[href*="s=profile"], button[data-section="profile"]').first().click();
+  await page.locator('[data-field="action:closeProfile"]').click();
+  await page.locator('[data-field="action:recentProfiles"] button', { hasText: 'Second' }).click();
+  await expect(page.locator('[data-field="action:closeProfile"]')).toBeVisible();
+  release();
+  await expect.poll(() => saved).toEqual([`${ID} 1`, `${ID} 2`]);
+  await page.locator('a[href*="s=artwork"], button[data-section="artwork"]').first().click();
+  await expect(shown).toContainText('Film 9');
+  await expect(shown).toContainText('Film 1');
+});
+
+test('a save that gets no answer gives up and lets the next one through', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = ms => real(ms === 30_000 ? 700 : ms);
+  });
+  await open(page, () => ({ status: 200, picks: [pick(1), pick(2)] }));
+  let calls = 0;
+  await page.route(new RegExp(`/profile/${ID}/artwork-picks$`), route => {
+    calls += 1;
+    if (calls > 1) return route.fulfill({ json: { artworkPicks: [pick(1)], versionToken: 't4' } });
+  });
+  const shown = page.locator('[data-field="artworkPicks"]');
+  await shown.getByRole('button', { name: /Film 1/ }).last().click();
+  await shown.getByRole('button', { name: /Film 2/ }).last().click();
+  await expect(page.getByText('Could not save your artwork choice')).toBeVisible();
+  await expect(shown).not.toContainText('Film 2');
+  await expect(shown).toContainText('Film 1');
+});
+
 test('saved choices that did not load are never overwritten', async ({ page }) => {
   const saves = await open(page, () => ({ status: 503 }));
   await chooseFirst(page);

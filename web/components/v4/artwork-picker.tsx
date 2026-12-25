@@ -17,6 +17,7 @@ import { useMediaSearch } from '../media-search';
 import { Icon } from './icons';
 
 type Surface = ArtworkPick['surface'];
+type OpenProfile = NonNullable<ConfiguratorState['loadedProfile']>;
 type SourceFilter = 'all' | ArtworkChoice['source'];
 
 const SURFACES: readonly { id: Surface; label: string; use: string }[] = [
@@ -105,37 +106,36 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [profileId, password, locked]);
 
-  const saveChange = useCallback(async (change: ArtworkPicksChange, done: string) => {
-    const current = profileRef.current;
-    if (!current) return false;
-    if (loadedFor.current !== current.id) {
-      s.flash('error', t('Your artwork choices have not loaded yet'));
-      return false;
-    }
+  const saveChange = useCallback(async (owner: OpenProfile, change: ArtworkPicksChange, done: string) => {
     try {
-      const saved = await changeArtworkPicks(current.id, change, current.password || undefined);
+      const saved = await changeArtworkPicks(owner.id, change, owner.password || undefined);
       const latest = profileRef.current;
-      if (latest && latest.id === current.id) {
-        setPicks(saved.artworkPicks ?? []);
-        s.setLoadedProfile({
-          ...latest, versionToken: saved.versionToken, previewToken: saved.previewToken ?? latest.previewToken,
-        });
-      }
+      if (latest?.id !== owner.id) return false;
+      setPicks(saved.artworkPicks ?? []);
+      s.setLoadedProfile({
+        ...latest, versionToken: saved.versionToken, previewToken: saved.previewToken ?? latest.previewToken,
+      });
       s.flash('info', done);
       return true;
     } catch (e) {
-      s.flash('error', e instanceof Error ? e.message : t('Could not save your artwork choice'));
+      s.flash('error', e instanceof Error && e.name !== 'TimeoutError' ? e.message : t('Could not save your artwork choice'));
       return false;
     }
   }, [s, t]);
 
-  // One save at a time, so the last answer is the newest list.
+  // One save at a time, so the last answer is the newest list. Each goes to the profile open at the click.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const persist = useCallback((change: ArtworkPicksChange, done: string) => {
-    const run = queue.current.then(() => saveChange(change, done));
+  const persist = useCallback(async (change: ArtworkPicksChange, done: string) => {
+    const owner = profileRef.current;
+    if (!owner) return false;
+    if (loadedFor.current !== owner.id) {
+      s.flash('error', t('Your artwork choices have not loaded yet'));
+      return false;
+    }
+    const run = queue.current.then(() => saveChange(owner, change, done));
     queue.current = run;
     return run;
-  }, [saveChange]);
+  }, [s, t, saveChange]);
 
   const remove = useCallback(async (pick: ArtworkPick) => {
     await persist({ remove: [keyOf(pick)] }, t('{title} is back to automatic artwork', { title: pick.title || pick.tmdbId }));
