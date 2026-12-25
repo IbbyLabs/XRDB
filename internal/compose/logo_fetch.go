@@ -18,6 +18,7 @@ const (
 	iconLogoSize          = "w185"
 	wideLogoSize          = "w500"
 	logoFailureRetryAfter = 10 * time.Minute
+	logoOutageRetryAfter  = 30 * time.Second
 	maxLogoBytes          = 10 << 20
 	maxWideLogos          = 160
 )
@@ -75,7 +76,11 @@ func fetchTMDBLogo(size, logoPath string) (img *image.NRGBA, outage bool) {
 		if entry.img != nil {
 			return entry.img, false
 		}
-		if time.Since(entry.failedAt) < logoFailureRetryAfter {
+		hold := logoFailureRetryAfter
+		if entry.outage {
+			hold = logoOutageRetryAfter
+		}
+		if time.Since(entry.failedAt) < hold {
 			return nil, entry.outage
 		}
 		// Retry window elapsed — fall through to re-fetch.
