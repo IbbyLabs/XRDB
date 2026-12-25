@@ -1557,6 +1557,11 @@ func (p *Pipeline) Render(ctx context.Context, req Request) (*Result, error) {
 	if degraded && sourceFault {
 		result.FaultRetryIn = faults.after()
 	}
+	if req.ArtworkURL != "" && artworkURL != provider.TMDBImageAt(req.ArtworkURL, req.MediaType, string(req.Config.Size)) {
+		if !result.Degraded {
+			result.Degraded, result.DegradedByUs = true, true
+		}
+	}
 	// A custom icon that failed draws the bundled one; caching that for the
 	// full TTL would keep it long after the icon's host recovers.
 	if marks.failed {
@@ -2609,7 +2614,7 @@ func (p *Pipeline) fetchSourceImageAndMeta(ctx context.Context, req Request) (_ 
 			chosen := provider.TMDBImageAt(req.ArtworkURL, req.MediaType, string(req.Config.Size))
 			waitingOn, waitingFor = name, "image"
 			data, ferr := p.fetcher.Fetch(ctx, chosen)
-			if ferr == nil && len(data) > 0 {
+			if _, usable := imageBounds(data); ferr == nil && usable {
 				if req.MediaType == "poster" {
 					baseMeta.PosterTextless = req.ArtworkTextless
 				}

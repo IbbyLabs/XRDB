@@ -11,10 +11,14 @@ import (
 )
 
 // choicesTTL is how long one title's merged artwork list is held.
-const choicesTTL = time.Hour
+const (
+	choicesTTL = time.Hour
+	// partialChoicesTTL holds a list one source failed to add to.
+	partialChoicesTTL = time.Minute
+)
 
 // choicesLimit bounds the held lists.
-const choicesLimit = 512
+const choicesLimit = 64
 
 type choicesEntry struct {
 	art     *provider.TitleArtwork
@@ -36,11 +40,17 @@ func (c *choicesCache) get(key string) (*provider.TitleArtwork, bool) {
 	return e.art, true
 }
 
-func (c *choicesCache) put(key string, art *provider.TitleArtwork) {
+func (c *choicesCache) put(key string, art *provider.TitleArtwork, ttl time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.entries == nil {
 		c.entries = make(map[string]choicesEntry)
+	}
+	now := time.Now()
+	for k, e := range c.entries {
+		if now.After(e.expires) {
+			delete(c.entries, k)
+		}
 	}
 	if len(c.entries) >= choicesLimit {
 		for k := range c.entries {
@@ -48,7 +58,7 @@ func (c *choicesCache) put(key string, art *provider.TitleArtwork) {
 			break
 		}
 	}
-	c.entries[key] = choicesEntry{art: art, expires: time.Now().Add(choicesTTL)}
+	c.entries[key] = choicesEntry{art: art, expires: now.Add(ttl)}
 }
 
 var errNoTMDB = errors.New("artwork choices need a TMDB key")
@@ -101,8 +111,10 @@ func (p *Pipeline) ArtworkChoices(ctx context.Context, kind, id string) (*provid
 	wg.Wait()
 	close(results)
 	bySource := map[string][]provider.ArtworkChoice{}
+	partial := false
 	for r := range results {
 		if r.err != nil {
+			partial = partial || !provider.IsNotFound(r.err)
 			p.log().DebugContext(ctx, "An artwork source listed nothing for the picker",
 				"id", logging.RequestID(ctx), "source", r.source, "tmdb_id", art.TMDBID, "error", r.err)
 			continue
@@ -113,6 +125,12 @@ func (p *Pipeline) ArtworkChoices(ctx context.Context, kind, id string) (*provid
 	merged.Choices = append([]provider.ArtworkChoice(nil), art.Choices...)
 	merged.Choices = append(merged.Choices, bySource["fanart"]...)
 	merged.Choices = append(merged.Choices, bySource["mediux"]...)
-	p.choices.put(key, &merged)
+	switch {
+	case ctx.Err() != nil: // The caller left, so the list may be short.
+	case partial:
+		p.choices.put(key, &merged, partialChoicesTTL)
+	default:
+		p.choices.put(key, &merged, choicesTTL)
+	}
 	return &merged, nil
 }
