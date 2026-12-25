@@ -25,10 +25,11 @@ var (
 )
 
 const (
-	mediuxFoundTTL    = 24 * time.Hour
-	mediuxNotFoundTTL = 6 * time.Hour
-	mediuxMaxBody     = 8 << 20
-	mediuxSweepAt     = 4096
+	mediuxFoundTTL      = 24 * time.Hour
+	mediuxNotFoundTTL   = 6 * time.Hour
+	mediuxMaxBody       = 8 << 20
+	mediuxSweepAt       = 4096
+	mediuxFlightTimeout = 40 * time.Second
 )
 
 // MediUX is a curated-artwork source keyed on a TMDB id. It returns the poster
@@ -111,7 +112,9 @@ func (m *MediUX) FetchArtwork(ctx context.Context, mediaType, id string, _ Artwo
 		}
 		return cloneMeta(meta), nil
 	}
-	v, err, _ := m.flight.Do(key, func() (any, error) {
+	ch := m.flight.DoChan(key, func() (any, error) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mediuxFlightTimeout)
+		defer cancel()
 		meta, err := m.fetch(ctx, family, tmdbID)
 		switch {
 		case err == nil:
@@ -121,10 +124,15 @@ func (m *MediUX) FetchArtwork(ctx context.Context, mediaType, id string, _ Artwo
 		}
 		return meta, err
 	})
-	if err != nil {
-		return nil, err
+	select {
+	case r := <-ch:
+		if r.Err != nil {
+			return nil, r.Err
+		}
+		return cloneMeta(r.Val.(*MediaMeta)), nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("mediux: %s: %w", key, ctx.Err())
 	}
-	return cloneMeta(v.(*MediaMeta)), nil
 }
 
 func (m *MediUX) fetch(ctx context.Context, family, tmdbID string) (*MediaMeta, error) {
@@ -314,6 +322,12 @@ func (m *MediUX) store(key string, meta *MediaMeta, ttl time.Duration) {
 			if now.After(e.expires) {
 				delete(m.cache, k)
 			}
+		}
+		for k := range m.cache {
+			if len(m.cache) <= mediuxSweepAt*3/4 {
+				break
+			}
+			delete(m.cache, k)
 		}
 	}
 	m.cache[key] = mediuxEntry{meta: meta, expires: now.Add(ttl)}

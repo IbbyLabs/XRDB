@@ -94,7 +94,7 @@ func (t *TMDB) ListArtwork(ctx context.Context, kind, id string) (*TitleArtwork,
 	}
 	add := func(surface, thumbSize string, images []tmdbImage) {
 		for _, img := range images {
-			if img.FilePath == "" {
+			if img.FilePath == "" || strings.HasSuffix(strings.ToLower(img.FilePath), ".svg") {
 				continue
 			}
 			lang := ""
