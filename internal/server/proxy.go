@@ -241,3 +241,11 @@ func forwardedHost(r *http.Request, trust proxyTrust) string {
 	}
 	return r.Host
 }
+
+// callingWorker returns CF-Worker when the request came through a proxy whose headers are trusted or a Cloudflare edge.
+func callingWorker(r *http.Request, trust proxyTrust) string {
+	if !trust.trusts(r.RemoteAddr) && !isCloudflareAddr(bareHost(r.RemoteAddr)) {
+		return ""
+	}
+	return r.Header.Get("CF-Worker")
+}
