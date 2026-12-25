@@ -255,7 +255,7 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 				p.Preview = existing.Preview
 			}
 			if extra.ArtworkPicks == nil {
-				p.ArtworkPicks = existing.ArtworkPicks
+				p.KeepArtworkPicks = true
 			}
 			// Credentials are only ever stored behind a password. An
 			// unprotected profile is readable by anyone holding its id, so
@@ -386,6 +386,14 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 
 	// Picks change alone here, so an autosave of the config cannot race them.
 	mux.HandleFunc("/profile/{id}/artwork-picks", func(w http.ResponseWriter, r *http.Request) {
+		if cfg.APIKey != "" && !bearerMatches(r, cfg.APIKey) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if store == nil {
+			http.Error(w, "profile store unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		if r.Method != http.MethodPut {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
