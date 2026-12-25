@@ -513,6 +513,9 @@ func (s *Service) freshAuth(ctx context.Context, profileID string, auth *profile
 	}
 	t, err := s.client.Refresh(ctx, stored.RefreshToken)
 	if errors.Is(err, ErrInvalidGrant) {
+		if now, serr := s.store.TraktAuth(profileID); serr == nil && now.Linked() && now.RefreshToken != stored.RefreshToken {
+			return now, nil
+		}
 		relink := &profile.TraktAuth{NeedsRelink: true}
 		if serr := s.store.SetTraktAuth(profileID, relink); serr != nil {
 			s.log.ErrorContext(ctx, "Could not record that a Trakt link needs renewing",
