@@ -16,6 +16,7 @@ const REPO = 'IbbyLabs/XRDB';
 const CHANGELOG = 'CHANGELOG.md';
 const MANIFEST = '.release-please-manifest.json';
 const CONFIG = 'release-please-config.json';
+const VERSION_TAGS = 'refs/tags/v*:refs/tags/v*';
 
 const run = (command, args, options = {}) => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options });
 const git = (dir, ...args) => run('git', ['-C', dir, ...args]).trim();
@@ -57,7 +58,7 @@ function chosen(shas, last) {
 // main keeps `last-release-sha` until its next release, because a fix release's own tag is not on main.
 function record(tag) {
   const version = tag.slice(1);
-  git('.', 'fetch', '--quiet', '--tags', 'origin', 'main');
+  git('.', 'fetch', '--quiet', 'origin', 'main', VERSION_TAGS);
   inWorktree('origin/main', (dir) => {
     if (JSON.parse(readFileSync(join(dir, MANIFEST), 'utf8'))['.'] === version) return console.log(`main already has ${tag}`);
     writeVersion(dir, version, newestEntry(git('.', 'show', `${tag}:${CHANGELOG}`)));
@@ -70,7 +71,7 @@ function record(tag) {
 }
 
 function release(shas, publish) {
-  git('.', 'fetch', '--quiet', '--tags', 'origin', 'main');
+  git('.', 'fetch', '--quiet', 'origin', 'main', VERSION_TAGS);
   const last = highestTag(tags());
   const version = nextPatch(last);
   const tag = `v${version}`;
