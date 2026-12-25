@@ -1,7 +1,9 @@
 package profile
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -205,4 +207,65 @@ func (s *Store) SetArtworkPicks(id string, picks []ArtworkPick) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// ArtworkPickKey names the title and surface a pick is for.
+type ArtworkPickKey struct {
+	Kind    string `json:"kind"`
+	TMDBID  string `json:"tmdbId"`
+	Surface string `json:"surface"`
+}
+
+const pickWriteTries = 20
+
+// ChangeArtworkPicks adds or replaces the picks in set and drops those in
+// remove, leaving every other stored pick as it is.
+func (s *Store) ChangeArtworkPicks(id string, set []ArtworkPick, remove []ArtworkPickKey) error {
+	set, err := ValidateArtworkPicks(set)
+	if err != nil {
+		return err
+	}
+	drop := make(map[ArtworkPickKey]bool, len(remove))
+	for _, k := range remove {
+		drop[ArtworkPickKey{strings.ToLower(strings.TrimSpace(k.Kind)), strings.TrimSpace(k.TMDBID), strings.ToLower(strings.TrimSpace(k.Surface))}] = true
+	}
+	for _, p := range set {
+		drop[ArtworkPickKey{p.Kind, p.TMDBID, p.Surface}] = true
+	}
+	for range pickWriteTries {
+		var stored string
+		err := s.db.QueryRow(`SELECT artwork_picks FROM profiles WHERE id = ?`, id).Scan(&stored)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("read artwork picks: %w", err)
+		}
+		var next []ArtworkPick
+		for _, p := range decodeArtworkPicks(stored) {
+			if !drop[ArtworkPickKey{p.Kind, p.TMDBID, p.Surface}] {
+				next = append(next, p)
+			}
+		}
+		if next, err = ValidateArtworkPicks(append(next, set...)); err != nil {
+			return err
+		}
+		encoded, err := encodeArtworkPicks(next)
+		if err != nil {
+			return err
+		}
+		now := time.Now().UTC().Format(time.RFC3339Nano)
+		res, err := s.db.Exec(`UPDATE profiles SET artwork_picks = ?, updated_at = ? WHERE id = ? AND artwork_picks = ?`, encoded, now, id, stored)
+		if err != nil {
+			return fmt.Errorf("store artwork picks: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("rows affected: %w", err)
+		}
+		if n > 0 {
+			return nil
+		}
+	}
+	return errors.New("store artwork picks: the stored picks kept changing")
 }

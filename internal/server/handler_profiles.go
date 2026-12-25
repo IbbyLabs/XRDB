@@ -385,6 +385,7 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 	})
 
 	// Picks change alone here, so an autosave of the config cannot race them.
+	// PUT replaces the list. PATCH changes only the titles it names.
 	mux.HandleFunc("/profile/{id}/artwork-picks", func(w http.ResponseWriter, r *http.Request) {
 		if cfg.APIKey != "" && !bearerMatches(r, cfg.APIKey) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -394,7 +395,7 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 			http.Error(w, "profile store unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		if r.Method != http.MethodPut {
+		if r.Method != http.MethodPut && r.Method != http.MethodPatch {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -412,13 +413,20 @@ func registerProfileRoutes(mux *http.ServeMux, store *profile.Store, cfg config.
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		var body struct {
-			ArtworkPicks []profile.ArtworkPick `json:"artworkPicks"`
+			ArtworkPicks []profile.ArtworkPick    `json:"artworkPicks"`
+			Set          []profile.ArtworkPick    `json:"set"`
+			Remove       []profile.ArtworkPickKey `json:"remove"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			http.Error(w, "invalid JSON", http.StatusBadRequest)
 			return
 		}
-		if err := store.SetArtworkPicks(existing.ID, body.ArtworkPicks); err != nil {
+		if r.Method == http.MethodPatch {
+			err = store.ChangeArtworkPicks(existing.ID, body.Set, body.Remove)
+		} else {
+			err = store.SetArtworkPicks(existing.ID, body.ArtworkPicks)
+		}
+		if err != nil {
 			if errors.Is(err, profile.ErrInvalidProfile) {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return

@@ -4,7 +4,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"xrdb_rewrite/internal/config"
@@ -40,6 +42,57 @@ func TestArtworkPicksNeedTheAPIKey(t *testing.T) {
 		if got := send(h, "PUT", "/profile/"+c.id+"/artwork-picks", body, c.key).Code; got != c.want {
 			t.Errorf("%s: status %d, want %d", name, got, c.want)
 		}
+	}
+}
+
+func TestChangingOnePickLeavesTheOthers(t *testing.T) {
+	h := NewHandler("test", openTestStore(t), nil, nil, nil, config.Config{})
+	id := postProfile(t, h, `{"id":"v4","type":"poster","config":{"v":1},"artworkPicks":[`+dunePick+`]}`)
+	url := "/profile/" + id + "/artwork-picks"
+	got := send(h, "PATCH", url, `{"set":[`+secondPick+`]}`, "")
+	if body := got.Body.String(); got.Code != http.StatusOK || !strings.Contains(body, "693134") || !strings.Contains(body, `"603"`) {
+		t.Errorf("adding: %d %s", got.Code, body)
+	}
+	got = send(h, "PATCH", url, `{"set":[`+strings.Replace(secondPick, "b.jpg", "c.jpg", 1)+`]}`, "")
+	if body := got.Body.String(); strings.Contains(body, "b.jpg") || !strings.Contains(body, "c.jpg") || !strings.Contains(body, "693134") {
+		t.Errorf("replacing: %s", body)
+	}
+	got = send(h, "PATCH", url, `{"remove":[{"kind":"movie","tmdbId":"693134","surface":"poster"}]}`, "")
+	if body := got.Body.String(); strings.Contains(body, "693134") || !strings.Contains(body, "c.jpg") {
+		t.Errorf("removing: %s", body)
+	}
+	if code := send(h, "PATCH", url, `{"set":[{"kind":"x"}]}`, "").Code; code != http.StatusBadRequest {
+		t.Errorf("an invalid pick: %d", code)
+	}
+	if code := send(h, "PATCH", "/profile/none/artwork-picks", `{}`, "").Code; code != http.StatusNotFound {
+		t.Errorf("no such profile: %d", code)
+	}
+	if code := send(h, "POST", url, `{}`, "").Code; code != http.StatusMethodNotAllowed {
+		t.Errorf("POST: %d", code)
+	}
+}
+
+func TestPicksChangedAtOnceAllStay(t *testing.T) {
+	store := openTestStore(t)
+	h := NewHandler("test", store, nil, nil, nil, config.Config{})
+	id := postProfile(t, h, `{"id":"v5","type":"poster","config":{"v":1}}`)
+	const tabs = 12
+	var wg sync.WaitGroup
+	for i := range tabs {
+		wg.Go(func() {
+			pick := strings.Replace(secondPick, `"603"`, `"`+strconv.Itoa(1000+i)+`"`, 1)
+			if code := send(h, "PATCH", "/profile/"+id+"/artwork-picks", `{"set":[`+pick+`]}`, "").Code; code != http.StatusOK {
+				t.Errorf("tab %d: status %d", i, code)
+			}
+		})
+	}
+	wg.Wait()
+	p, err := store.Get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.ArtworkPicks) != tabs {
+		t.Errorf("%d picks stayed, want %d", len(p.ArtworkPicks), tabs)
 	}
 }
 

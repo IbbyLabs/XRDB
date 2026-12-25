@@ -3,6 +3,7 @@ package profile
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"testing"
 )
 
@@ -119,5 +120,33 @@ func TestPickForMatchesEveryIDForm(t *testing.T) {
 	var none *Profile
 	if none.PickFor("tt15239678", "poster", "") != nil {
 		t.Error("a nil profile returned a pick")
+	}
+}
+
+func TestAPickCanBeReplacedWhenTheListIsFull(t *testing.T) {
+	s := previewStore(t)
+	full := make([]ArtworkPick, MaxArtworkPicks)
+	for i := range full {
+		full[i] = dunePoster()
+		full[i].TMDBID = strconv.Itoa(i + 1)
+	}
+	if err := s.Save(&Profile{ID: "p1", Type: "poster", Config: json.RawMessage(`{}`), ArtworkPicks: full}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	other := full[0]
+	other.URL = "https://image.tmdb.org/t/p/original/other.jpg"
+	if err := s.ChangeArtworkPicks("p1", []ArtworkPick{other}, nil); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	got, err := s.Get("p1")
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if n := len(got.ArtworkPicks); n != MaxArtworkPicks || got.ArtworkPicks[n-1] != other {
+		t.Errorf("%d picks, last %+v", n, got.ArtworkPicks[n-1])
+	}
+	extra := dunePoster()
+	if err := s.ChangeArtworkPicks("p1", []ArtworkPick{extra}, nil); !errors.Is(err, ErrInvalidProfile) {
+		t.Errorf("err %v for one pick too many, want ErrInvalidProfile", err)
 	}
 }

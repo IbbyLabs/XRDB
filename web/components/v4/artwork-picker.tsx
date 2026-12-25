@@ -5,8 +5,8 @@ import {
 } from 'react';
 import { useT } from '@/lib/i18n';
 import {
-  fetchArtworkChoices, loadArtworkPicks, saveArtworkPicks,
-  type ArtworkChoice, type ArtworkPick, type TitleArtwork,
+  changeArtworkPicks, fetchArtworkChoices, loadArtworkPicks,
+  type ArtworkChoice, type ArtworkPick, type ArtworkPickKey, type ArtworkPicksChange, type TitleArtwork,
 } from '@/lib/artwork-picks';
 import {
   ALL_LANGUAGES, MINE, NO_TEXT, activeLanguage, baseLanguage, inLanguage, languageCounts, languageUnknown, ownLanguage, type LanguageFilter,
@@ -49,9 +49,11 @@ export function useArtworkPicks(): PicksCtx {
   return ctx;
 }
 
-function samePick(a: Pick<ArtworkPick, 'kind' | 'tmdbId' | 'surface'>, b: Pick<ArtworkPick, 'kind' | 'tmdbId' | 'surface'>) {
+function samePick(a: ArtworkPickKey, b: ArtworkPickKey) {
   return a.kind === b.kind && a.tmdbId === b.tmdbId && a.surface === b.surface;
 }
+
+const keyOf = ({ kind, tmdbId, surface }: ArtworkPick): ArtworkPickKey => ({ kind, tmdbId, surface });
 
 /** "English", "No text", or the code for a language the list does not name. */
 function languageName(code: string, t: (s: string) => string): string {
@@ -103,7 +105,7 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [profileId, password, locked]);
 
-  const persist = useCallback(async (next: ArtworkPick[], done: string) => {
+  const saveChange = useCallback(async (change: ArtworkPicksChange, done: string) => {
     const current = profileRef.current;
     if (!current) return false;
     if (loadedFor.current !== current.id) {
@@ -111,7 +113,7 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
       return false;
     }
     try {
-      const saved = await saveArtworkPicks(current.id, next, current.password || undefined);
+      const saved = await changeArtworkPicks(current.id, change, current.password || undefined);
       const latest = profileRef.current;
       if (latest && latest.id === current.id) {
         setPicks(saved.artworkPicks ?? []);
@@ -127,9 +129,17 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
     }
   }, [s, t]);
 
+  // One save at a time, so the last answer is the newest list.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const persist = useCallback((change: ArtworkPicksChange, done: string) => {
+    const run = queue.current.then(() => saveChange(change, done));
+    queue.current = run;
+    return run;
+  }, [saveChange]);
+
   const remove = useCallback(async (pick: ArtworkPick) => {
-    await persist(picks.filter(p => !samePick(p, pick)), t('{title} is back to automatic artwork', { title: pick.title || pick.tmdbId }));
-  }, [persist, picks, t]);
+    await persist({ remove: [keyOf(pick)] }, t('{title} is back to automatic artwork', { title: pick.title || pick.tmdbId }));
+  }, [persist, t]);
 
   const open = useCallback((tgt?: PickerTarget, surface?: Surface) => {
     const fallback: Surface = s.mediaType === 'backdrop' || s.mediaType === 'logo' ? s.mediaType : 'poster';
@@ -145,11 +155,10 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
         <PickerSheet s={s} initial={target.target} initialSurface={target.surface} picks={picks}
           onClose={() => setTarget(null)}
           onUse={async pick => {
-            const next = [...picks.filter(p => !samePick(p, pick)), pick];
-            if (await persist(next, t('{title} now uses the {surface} you chose', { title: pick.title || pick.tmdbId, surface: t(SURFACES.find(x => x.id === pick.surface)?.label ?? '').toLowerCase() }))) setTarget(null);
+            if (await persist({ set: [pick] }, t('{title} now uses the {surface} you chose', { title: pick.title || pick.tmdbId, surface: t(SURFACES.find(x => x.id === pick.surface)?.label ?? '').toLowerCase() }))) setTarget(null);
           }}
           onClear={async pick => {
-            if (await persist(picks.filter(p => !samePick(p, pick)), t('{title} is back to automatic artwork', { title: pick.title || pick.tmdbId }))) setTarget(null);
+            if (await persist({ remove: [keyOf(pick)] }, t('{title} is back to automatic artwork', { title: pick.title || pick.tmdbId }))) setTarget(null);
           }} />
       )}
     </ArtworkPicksContext.Provider>

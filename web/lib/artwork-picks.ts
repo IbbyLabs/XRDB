@@ -69,11 +69,20 @@ export interface SavedArtworkPicks {
   previewToken?: string;
 }
 
-export async function saveArtworkPicks(id: string, picks: ArtworkPick[], password?: string): Promise<SavedArtworkPicks> {
+/** The title and surface a pick is for. */
+export type ArtworkPickKey = Pick<ArtworkPick, 'kind' | 'tmdbId' | 'surface'>;
+
+/** Titles to set or put back to automatic; the profile's other picks stay as they are. */
+export interface ArtworkPicksChange {
+  set?: ArtworkPick[];
+  remove?: ArtworkPickKey[];
+}
+
+export async function changeArtworkPicks(id: string, change: ArtworkPicksChange, password?: string): Promise<SavedArtworkPicks> {
   const res = await fetch(`${base()}/profile/${encodeURIComponent(id)}/artwork-picks`, {
-    method: 'PUT',
+    method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...renderAuthHeaders(), ...profilePasswordHeaders(password) },
-    body: JSON.stringify({ artworkPicks: picks }),
+    body: JSON.stringify(change),
   });
   if (res.status === 401) throw new Error(NEEDS_KEY_OR_PASSWORD);
   if (!res.ok) throw new Error((await res.text()) || `saving artwork picks failed: ${res.status}`);

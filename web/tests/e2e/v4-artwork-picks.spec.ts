@@ -10,7 +10,7 @@ const CHOICES = {
 const profile = { id: ID, alias: 'myposters', name: '', config: { v: 2, surfaces: {} }, hasPassword: false, versionToken: 't2', keysSet: [] };
 
 async function open(page: Page, stored: () => { status: number; picks?: unknown[] }) {
-  const saves: unknown[][] = [];
+  const saves: { set?: unknown[]; remove?: unknown[] }[] = [];
   await page.addInitScript(p => {
     sessionStorage.setItem('xrdb-loaded-profile', JSON.stringify(p));
   }, { ...profile, password: '' });
@@ -22,9 +22,12 @@ async function open(page: Page, stored: () => { status: number; picks?: unknown[
     return status === 200 ? route.fulfill({ json: { ...profile, artworkPicks: picks } }) : route.fulfill({ status, body: 'down' });
   });
   await page.route(new RegExp(`/profile/${ID}/artwork-picks$`), route => {
-    const { artworkPicks } = route.request().postDataJSON();
-    saves.push(artworkPicks);
-    return route.fulfill({ json: { artworkPicks, versionToken: 't3' } });
+    expect(route.request().method()).toBe('PATCH');
+    const change = route.request().postDataJSON();
+    saves.push(change);
+    const gone = (p: { tmdbId?: string }) => (change.remove ?? []).some((k: { tmdbId: string }) => k.tmdbId === p.tmdbId);
+    const kept = (stored().picks ?? []).filter(p => !gone(p as { tmdbId?: string }));
+    return route.fulfill({ json: { artworkPicks: [...kept, ...(change.set ?? [])], versionToken: 't3' } });
   });
   await openSection(page, 'artwork');
   return saves;
@@ -37,12 +40,47 @@ async function chooseFirst(page: Page) {
   await sheet.locator('[data-field="action:useArtwork"]').click();
 }
 
-test('a new choice is added to the saved ones', async ({ page }) => {
-  const saves = await open(page, () => ({ status: 200, picks: [pick(1), pick(2)] }));
-  await expect(page.locator('[data-field="artworkPicks"]')).toContainText('Film 2');
+test('only the new choice is sent, and choices made in another tab stay', async ({ page }) => {
+  let stored = [pick(1)];
+  const saves = await open(page, () => ({ status: 200, picks: stored }));
+  const list = page.locator('[data-field="artworkPicks"]');
+  await expect(list).toContainText('Film 1');
+  stored = [pick(1), pick(2)];
   await chooseFirst(page);
   await expect.poll(() => saves.length).toBe(1);
-  expect(saves[0]).toHaveLength(3);
+  expect(saves[0]).toEqual({ set: [expect.objectContaining({ tmdbId: '603', surface: 'poster' })] });
+  await expect(list).toContainText('Film 2');
+  await expect(list).toContainText('The Matrix');
+});
+
+test('putting a title back to automatic removes that one choice', async ({ page }) => {
+  const saves = await open(page, () => ({ status: 200, picks: [pick(1), pick(2)] }));
+  const list = page.locator('[data-field="artworkPicks"]');
+  await list.getByRole('button', { name: /Film 1/ }).last().click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0]).toEqual({ remove: [{ kind: 'movie', tmdbId: '1', surface: 'poster' }] });
+  await expect(list).toContainText('Film 2');
+  await expect(list).not.toContainText('Film 1');
+});
+
+test('two quick removals end with neither choice on the page', async ({ page }) => {
+  let list = [pick(1), pick(2), pick(3)];
+  await open(page, () => ({ status: 200, picks: list }));
+  let first = true;
+  await page.route(new RegExp(`/profile/${ID}/artwork-picks$`), async route => {
+    const gone = route.request().postDataJSON().remove[0].tmdbId;
+    list = list.filter(p => p.tmdbId !== gone);
+    const answer = { artworkPicks: list, versionToken: `t-${gone}` };
+    if (first) { first = false; await new Promise(r => setTimeout(r, 800)); }
+    return route.fulfill({ json: answer });
+  });
+  const shown = page.locator('[data-field="artworkPicks"]');
+  await shown.getByRole('button', { name: /Film 1/ }).last().click();
+  await shown.getByRole('button', { name: /Film 2/ }).last().click();
+  await page.waitForTimeout(1800);
+  await expect(shown).toContainText('Film 3');
+  await expect(shown).not.toContainText('Film 1');
+  await expect(shown).not.toContainText('Film 2');
 });
 
 test('saved choices that did not load are never overwritten', async ({ page }) => {
