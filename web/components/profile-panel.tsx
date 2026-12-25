@@ -80,6 +80,8 @@ export interface ProfilePanelProps {
   setLoaded: (p: LoadedProfile | null) => void;
   onLoadConfigs: (configs: SurfaceConfigs) => void;
   flash: (type: 'error' | 'success' | 'info', message: string, opts?: { persist?: boolean }) => void;
+  /** Typed provider keys wait for a deliberate save instead of going with the autosave. */
+  keysWaitForSave?: boolean;
 }
 
 // The providers a profile owner can supply their own credential for. Must stay
@@ -97,7 +99,7 @@ export const PROVIDER_KEY_FIELDS = [
 
 /** Sign-in, create, autosave and the rest of a profile session, shared by the classic and v4 configurators. */
 export function useProfile({
-  configs, mediaType, mediaId, mediaTitle, loaded, setLoaded, onLoadConfigs, onLoadPreview, flash,
+  configs, mediaType, mediaId, mediaTitle, loaded, setLoaded, onLoadConfigs, onLoadPreview, flash, keysWaitForSave = false,
 }: ProfilePanelProps) {
   const t = useT();
   const uid = useId();
@@ -105,6 +107,12 @@ export function useProfile({
   const [password, setPassword] = useState('');
   // Typed-in keys only; a saved value is never sent back to the browser.
   const [providerKeys, setProviderKeys] = useState<Record<string, string>>({});
+  const loadedId = loaded?.id ?? '';
+  const [keysFor, setKeysFor] = useState(loadedId);
+  if (keysFor !== loadedId) {
+    setKeysFor(loadedId);
+    setProviderKeys({});
+  }
   const [refused, setRefused] = useState<{ attempt: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -348,6 +356,7 @@ export function useProfile({
     if (!loaded) return;
     setBusy(true);
     const attempt = JSON.stringify([configs, providerKeys]);
+    const sendsKeys = !(silent && keysWaitForSave);
     const save = (withKeys: boolean) => updateProfile(
       loaded.id,
       {
@@ -357,7 +366,7 @@ export function useProfile({
         preview: { mediaType, id: mediaId, title: mediaTitle },
         // Only send keys the user actually typed, so an untouched field
         // leaves whatever is stored alone.
-        ...(withKeys && Object.keys(providerKeys).length > 0 ? { providerKeys } : {}),
+        ...(withKeys && sendsKeys && Object.keys(providerKeys).length > 0 ? { providerKeys } : {}),
       },
       loaded.password || undefined,
     );
@@ -380,7 +389,7 @@ export function useProfile({
         keysSet: updated.keysSet ?? loaded.keysSet,
       });
       if (updated.passwordRequired) promptForPassword(loaded.id);
-      setProviderKeys({});
+      if (sendsKeys) setProviderKeys({});
       setRefused(null);
       setSavedSnapshot(JSON.stringify(configs));
       // Only a deliberate save moves the checkpoint; the autosave must not, or

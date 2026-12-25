@@ -81,6 +81,7 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
   const enabled = profile !== null && !locked;
   const [picks, setPicks] = useState<ArtworkPick[]>([]);
   const [loading, setLoading] = useState(false);
+  const loadedFor = useRef<string | null>(null);
   const [target, setTarget] = useState<{ target?: PickerTarget; surface: Surface } | null>(null);
   const profileRef = useRef(profile);
   useEffect(() => { profileRef.current = profile; });
@@ -89,12 +90,14 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
   const password = profile?.password;
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
-    if (!profileId || locked) { setPicks([]); return; }
+    loadedFor.current = null;
+    setPicks([]);
+    if (!profileId || locked) return;
     let live = true;
     setLoading(true);
     loadArtworkPicks(profileId, password || undefined)
-      .then(list => { if (live) setPicks(list); })
-      .catch(() => { if (live) setPicks([]); })
+      .then(list => { if (live) { loadedFor.current = profileId; setPicks(list); } })
+      .catch(() => { if (live) s.flash('error', t('Could not load your artwork choices. Reload the page before choosing another.')); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -103,11 +106,15 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
   const persist = useCallback(async (next: ArtworkPick[], done: string) => {
     const current = profileRef.current;
     if (!current) return false;
+    if (loadedFor.current !== current.id) {
+      s.flash('error', t('Your artwork choices have not loaded yet'));
+      return false;
+    }
     try {
       const saved = await saveArtworkPicks(current.id, next, current.password || undefined);
-      setPicks(saved.artworkPicks ?? []);
       const latest = profileRef.current;
       if (latest && latest.id === current.id) {
+        setPicks(saved.artworkPicks ?? []);
         s.setLoadedProfile({
           ...latest, versionToken: saved.versionToken, previewToken: saved.previewToken ?? latest.previewToken,
         });
