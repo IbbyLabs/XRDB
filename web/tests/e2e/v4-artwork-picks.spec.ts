@@ -111,7 +111,7 @@ test('a waiting save goes to the profile it was made on', async ({ page }) => {
   await expect(shown).toContainText('Film 1');
 });
 
-test('a save that gets no answer gives up and lets the next one through', async ({ page }) => {
+test('a save that gets no answer gives up, lets the next one through and keeps its message', async ({ page }) => {
   await page.addInitScript(() => {
     const real = AbortSignal.timeout.bind(AbortSignal);
     AbortSignal.timeout = ms => real(ms === 30_000 ? 700 : ms);
@@ -125,9 +125,39 @@ test('a save that gets no answer gives up and lets the next one through', async 
   const shown = page.locator('[data-field="artworkPicks"]');
   await shown.getByRole('button', { name: /Film 1/ }).last().click();
   await shown.getByRole('button', { name: /Film 2/ }).last().click();
-  await expect(page.getByText('Could not save your artwork choice')).toBeVisible();
   await expect(shown).not.toContainText('Film 2');
   await expect(shown).toContainText('Film 1');
+  await expect(page.getByText('Film 1: Could not save your artwork choice')).toBeVisible();
+});
+
+test('failed saves are named until they save or the message is dismissed', async ({ page }) => {
+  const down = new Set(['1', '2']);
+  let list = [1, 2, 3, 4].map(pick);
+  await open(page, () => ({ status: 200, picks: list }));
+  await page.route(new RegExp(`/profile/${ID}/artwork-picks$`), route => {
+    const { tmdbId } = route.request().postDataJSON().remove[0];
+    if (down.has(tmdbId)) return route.fulfill({ status: 500, body: 'The server could not save it' });
+    list = list.filter(p => p.tmdbId !== tmdbId);
+    return route.fulfill({ json: { artworkPicks: list, versionToken: 't4' } });
+  });
+  const shown = page.locator('[data-field="artworkPicks"]');
+  const notice = page.locator('[data-field="notice"]');
+  const remove = (n: number) => shown.getByRole('button', { name: new RegExp(`Film ${n}`) }).last().click();
+  await remove(1);
+  await expect(notice).toContainText('Film 1: ');
+  await remove(2);
+  await expect(notice).toContainText('Film 1, Film 2: ');
+  await remove(3);
+  await expect(shown).not.toContainText('Film 3');
+  await expect(notice).toContainText('Film 1, Film 2: ');
+  down.delete('1');
+  await remove(1);
+  await expect(shown).not.toContainText('Film 1');
+  await expect(notice).toContainText('Film 2: ');
+  await expect(notice).not.toContainText('Film 1');
+  await notice.getByRole('button', { name: 'Dismiss' }).click();
+  await remove(4);
+  await expect(notice).toContainText('Film 4 is back to automatic artwork');
 });
 
 test('saved choices that did not load are never overwritten', async ({ page }) => {

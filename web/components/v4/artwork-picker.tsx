@@ -18,6 +18,8 @@ import { Icon } from './icons';
 
 type Surface = ArtworkPick['surface'];
 type OpenProfile = NonNullable<ConfiguratorState['loadedProfile']>;
+const titleOf = (pick: ArtworkPick) => pick.title || pick.tmdbId;
+const choiceId = (owner: OpenProfile, pick: ArtworkPick) => `${owner.id}:${pick.kind}:${pick.tmdbId}:${pick.surface}`;
 type SourceFilter = 'all' | ArtworkChoice['source'];
 
 const SURFACES: readonly { id: Surface; label: string; use: string }[] = [
@@ -106,7 +108,19 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [profileId, password, locked]);
 
-  const saveChange = useCallback(async (owner: OpenProfile, change: ArtworkPicksChange, done: string) => {
+  // Choices that failed to save. Their error stays on screen until they save or it is dismissed.
+  const failed = useRef(new Map<string, { title: string; reason: string }>());
+  const failedNotice = useRef('');
+  const showFailed = useCallback(() => {
+    const all = [...failed.current.values()];
+    failedNotice.current = `${[...new Set(all.map(f => f.title))].join(', ')}: ${all[all.length - 1].reason}`;
+    s.flash('error', failedNotice.current);
+  }, [s]);
+  useEffect(() => {
+    if (s.notice?.message !== failedNotice.current) failed.current.clear();
+  }, [s.notice]);
+
+  const saveChange = useCallback(async (owner: OpenProfile, change: ArtworkPicksChange, pick: ArtworkPick, done: string) => {
     try {
       const saved = await changeArtworkPicks(owner.id, change, owner.password || undefined);
       const latest = profileRef.current;
@@ -115,30 +129,35 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
       s.setLoadedProfile({
         ...latest, versionToken: saved.versionToken, previewToken: saved.previewToken ?? latest.previewToken,
       });
-      s.flash('info', done);
+      const retried = failed.current.delete(choiceId(owner, pick));
+      if (!failed.current.size) s.flash('info', done);
+      else if (retried) showFailed();
       return true;
     } catch (e) {
-      s.flash('error', e instanceof Error && e.name !== 'TimeoutError' ? e.message : t('Could not save your artwork choice'));
+      const reason = e instanceof Error && e.name !== 'TimeoutError' ? e.message : t('Could not save your artwork choice');
+      failed.current.delete(choiceId(owner, pick));
+      failed.current.set(choiceId(owner, pick), { title: titleOf(pick), reason });
+      showFailed();
       return false;
     }
-  }, [s, t]);
+  }, [s, t, showFailed]);
 
   // One save at a time, so the last answer is the newest list. Each goes to the profile open at the click.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const persist = useCallback(async (change: ArtworkPicksChange, done: string) => {
+  const persist = useCallback(async (change: ArtworkPicksChange, pick: ArtworkPick, done: string) => {
     const owner = profileRef.current;
     if (!owner) return false;
     if (loadedFor.current !== owner.id) {
       s.flash('error', t('Your artwork choices have not loaded yet'));
       return false;
     }
-    const run = queue.current.then(() => saveChange(owner, change, done));
+    const run = queue.current.then(() => saveChange(owner, change, pick, done));
     queue.current = run;
     return run;
   }, [s, t, saveChange]);
 
   const remove = useCallback(async (pick: ArtworkPick) => {
-    await persist({ remove: [keyOf(pick)] }, t('{title} is back to automatic artwork', { title: pick.title || pick.tmdbId }));
+    await persist({ remove: [keyOf(pick)] }, pick, t('{title} is back to automatic artwork', { title: titleOf(pick) }));
   }, [persist, t]);
 
   const open = useCallback((tgt?: PickerTarget, surface?: Surface) => {
@@ -155,10 +174,10 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
         <PickerSheet s={s} initial={target.target} initialSurface={target.surface} picks={picks}
           onClose={() => setTarget(null)}
           onUse={async pick => {
-            if (await persist({ set: [pick] }, t('{title} now uses the {surface} you chose', { title: pick.title || pick.tmdbId, surface: t(SURFACES.find(x => x.id === pick.surface)?.label ?? '').toLowerCase() }))) setTarget(null);
+            if (await persist({ set: [pick] }, pick, t('{title} now uses the {surface} you chose', { title: titleOf(pick), surface: t(SURFACES.find(x => x.id === pick.surface)?.label ?? '').toLowerCase() }))) setTarget(null);
           }}
           onClear={async pick => {
-            if (await persist({ remove: [keyOf(pick)] }, t('{title} is back to automatic artwork', { title: pick.title || pick.tmdbId }))) setTarget(null);
+            if (await persist({ remove: [keyOf(pick)] }, pick, t('{title} is back to automatic artwork', { title: titleOf(pick) }))) setTarget(null);
           }} />
       )}
     </ArtworkPicksContext.Provider>
