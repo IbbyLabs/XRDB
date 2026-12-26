@@ -2,6 +2,22 @@
 
 All notable changes to XRDB are documented here.
 
+## [4.3.0](https://github.com/IbbyLabs/XRDB/compare/v4.2.1...v4.3.0) (2026-12-26)
+
+
+### Added
+
+* **overlays:** studio badge and full service logos (FR-252, FR-253) ([e6f6029](https://github.com/IbbyLabs/XRDB/commit/e6f6029196047aaf22a8790f17d4eb0375f6b7e0))
+
+
+### Fixed
+
+* **artwork:** keep the message for a failed choice until it saves or is dismissed ([7b7c974](https://github.com/IbbyLabs/XRDB/commit/7b7c9741e566c298649bd398e1f327653f5b2de0))
+* **artwork:** save each choice to the profile it was made on, and give up after 30 seconds ([d7b69d4](https://github.com/IbbyLabs/XRDB/commit/d7b69d4a4bf741059b182a030bfdb9bfaca28d0b))
+* **artwork:** save one title's choice without resending the rest ([7a86cb6](https://github.com/IbbyLabs/XRDB/commit/7a86cb6504910938400d1f684335bedc532e9282))
+* **compose:** lead Marvel, Pixar and Lucasfilm shows by name (FR-252) ([e84a6c3](https://github.com/IbbyLabs/XRDB/commit/e84a6c39e76d9a170661757353d07f9d378d2394))
+* **compose:** retry a logo 30 seconds after an outage ([2ab72b3](https://github.com/IbbyLabs/XRDB/commit/2ab72b33c62df769a24b7ecc38241e0eeb3a8096))
+
 ## [4.2.1](https://github.com/IbbyLabs/XRDB/compare/v4.2.0...v4.2.1) (2026-12-25)
 
 Choosing artwork for one title could lose your other saved choices if they hadn't loaded yet. That's fixed, along with five smaller problems. If your server uses an API key, please update.
