@@ -12,17 +12,11 @@ All notable changes to XRDB are documented here.
 
 ### Fixed
 
-* **artwork:** bound the choices cache and fall back from a broken pick ([39edb56](https://github.com/IbbyLabs/XRDB/commit/39edb565dc93d533cffbea939699494ffb076f22))
 * **artwork:** keep the message for a failed choice until it saves or is dismissed ([7b7c974](https://github.com/IbbyLabs/XRDB/commit/7b7c9741e566c298649bd398e1f327653f5b2de0))
 * **artwork:** save each choice to the profile it was made on, and give up after 30 seconds ([d7b69d4](https://github.com/IbbyLabs/XRDB/commit/d7b69d4a4bf741059b182a030bfdb9bfaca28d0b))
 * **artwork:** save one title's choice without resending the rest ([7a86cb6](https://github.com/IbbyLabs/XRDB/commit/7a86cb6504910938400d1f684335bedc532e9282))
 * **compose:** lead Marvel, Pixar and Lucasfilm shows by name (FR-252) ([e84a6c3](https://github.com/IbbyLabs/XRDB/commit/e84a6c39e76d9a170661757353d07f9d378d2394))
 * **compose:** retry a logo 30 seconds after an outage ([2ab72b3](https://github.com/IbbyLabs/XRDB/commit/2ab72b33c62df769a24b7ecc38241e0eeb3a8096))
-* **configurator:** never save over artwork choices that did not load ([8a61f8d](https://github.com/IbbyLabs/XRDB/commit/8a61f8d8db68fe6fe20688f4f5bf4ea4b239439e))
-* **profiles:** guard artwork choices like the other profile routes ([347a952](https://github.com/IbbyLabs/XRDB/commit/347a9521ccf6b59f9f9a23ca4a6a35ba79b0fcf6))
-* **server:** read CF-Worker only from a trusted proxy ([0f77d72](https://github.com/IbbyLabs/XRDB/commit/0f77d72b58a733111e9f57b4202be7fb80c39c76))
-* **trakt:** keep a link when the refusal is not about its token ([6cf275e](https://github.com/IbbyLabs/XRDB/commit/6cf275e1ad20cc0eb936293daf0f4aa15467de73))
-* **warm:** run a warm that outlasts quiet hours every day ([00059be](https://github.com/IbbyLabs/XRDB/commit/00059beea8ebe0017d733739853fbfc88c6df077))
 
 ## [4.2.1](https://github.com/IbbyLabs/XRDB/compare/v4.2.0...v4.2.1) (2026-12-25)
 
