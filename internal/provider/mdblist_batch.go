@@ -161,7 +161,7 @@ func (bt *mdblistBatcher) fetch(ctx context.Context, imdbID string) (*MediaMeta,
 	}
 	p, ok := b.items[imdbID]
 	if !ok {
-		return nil, fmt.Errorf("mdblist: %q not found: %w", imdbID, errNotFound)
+		return nil, fmt.Errorf("mdblist: %q not found: %w", imdbID, ErrAnsweredNotFound)
 	}
 	return mdblistMeta(p), nil
 }

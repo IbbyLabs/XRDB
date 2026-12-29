@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -16,6 +17,10 @@ import (
 // type: even when the caller cannot tell us whether an ID is a movie or a
 // series, the provider self-corrects rather than silently returning nothing.
 var errNotFound = errors.New("provider: title not found for content type")
+
+// ErrAnsweredNotFound is errNotFound read off a live reply from the source, which
+// proves the source is up. A miss in a local table or index is plain errNotFound.
+var ErrAnsweredNotFound = fmt.Errorf("the source answered: %w", errNotFound)
 
 // ErrNotApplicable is a sentinel returned when a source cannot apply to a title
 // at all, rather than failing to answer for it. An anime source asked about a

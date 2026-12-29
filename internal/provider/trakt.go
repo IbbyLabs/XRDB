@@ -107,13 +107,13 @@ func (t *Trakt) fetchSegment(ctx context.Context, segment, id string) (*MediaMet
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("trakt: %s not found for id %q: %w", segment, id, errNotFound)
+		return nil, fmt.Errorf("trakt: %s not found for id %q: %w", segment, id, ErrAnsweredNotFound)
 	}
 	// 204 is Trakt answering that it holds no rating for this title. It is an
 	// empty result, not a fault, and treating it as one held the whole source
 	// out for every other render.
 	if resp.StatusCode == http.StatusNoContent {
-		return nil, fmt.Errorf("trakt: %s has no rating for id %q: %w", segment, id, errNotFound)
+		return nil, fmt.Errorf("trakt: %s has no rating for id %q: %w", segment, id, ErrAnsweredNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, HTTPFault("trakt", resp.StatusCode)
@@ -127,7 +127,7 @@ func (t *Trakt) fetchSegment(ctx context.Context, segment, id string) (*MediaMet
 		return nil, fmt.Errorf("trakt: decode: %w", err)
 	}
 	if result.Rating <= 0 || result.Votes == 0 {
-		return nil, fmt.Errorf("trakt: no rating data for id %q: %w", id, errNotFound)
+		return nil, fmt.Errorf("trakt: no rating data for id %q: %w", id, ErrAnsweredNotFound)
 	}
 
 	return &MediaMeta{

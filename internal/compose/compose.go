@@ -121,7 +121,8 @@ type Result struct {
 	// answer again, or zero when any of them gave no such time.
 	FaultRetryIn time.Duration
 	// FreshFor caps how long the render may be kept, zero for no cap. Set on an
-	// episode drawn before it airs.
+	// episode drawn before it airs, and on a render missing a badge because its
+	// source gave no answer for the title.
 	FreshFor time.Duration
 	// StaleRatings is true when a held-out source was drawn from an expired
 	// remembered rating. The server caps it at the degraded render TTL.
@@ -141,6 +142,10 @@ type Pipeline struct {
 	logger            *slog.Logger
 	// backfill fetches titles held out by a pacing queue. Nil leaves it off.
 	backfill *ratingsBackfill
+	// reask asks again for titles a source gave no answer for. Nil leaves it off.
+	reask *ratingsBackfill
+	// slow remembers those titles. Nil keeps every render its normal lifetime.
+	slow *slowTitles
 	// marks holds the custom rating marks profiles supply. Optional: nil
 	// draws the bundled marks only.
 	marks *customMarkStore
@@ -765,6 +770,11 @@ func providerReady(p provider.Provider) bool {
 	return true
 }
 
+func providesAwards(p provider.Provider) bool {
+	a, ok := p.(interface{ ProvidesAwards() bool })
+	return ok && a.ProvidesAwards()
+}
+
 // providerWanted reports whether a provider is worth calling for this config.
 // A provider that declares its rating sources is skipped when none of them were
 // selected, which keeps a source that costs a site lookup from being fetched on
@@ -785,7 +795,7 @@ func providerWanted(p provider.Provider, cfg imageconfig.Config, contentType str
 	// The awards badge rides along with a provider that reports awards, so that
 	// source stays in even when none of its scores are shown.
 	if cfg.Awards {
-		if a, ok := p.(interface{ ProvidesAwards() bool }); ok && a.ProvidesAwards() {
+		if providesAwards(p) {
 			return true
 		}
 	}
@@ -829,7 +839,17 @@ func (p *Pipeline) fetchRatings(ctx context.Context, prov provider.Provider, req
 
 // SetHealthTracker attaches the source-health tracker. Optional: without one
 // the pipeline behaves as it did before, dropping a failed source silently.
-func (p *Pipeline) SetHealthTracker(h *provider.HealthTracker) { p.health = h }
+func (p *Pipeline) SetHealthTracker(h *provider.HealthTracker) {
+	p.health = h
+	if p.providers == nil {
+		return
+	}
+	for _, name := range p.providers.Names() {
+		if c, ok := p.providers.Get(name).(provider.OutageChecker); ok {
+			h.SetOutageCheck(name, c.CheckAnswering)
+		}
+	}
+}
 
 // SetRatingsCacheTTL replaces the ratings cache with one using the given TTL.
 // A TTL of zero or less disables the cache.
@@ -1091,26 +1111,29 @@ func (p *Pipeline) fetchRatingsResilient(ctx context.Context, prov provider.Prov
 		}
 		return meta, false, nil
 	}
-	if err != nil && !ownerKeyed && fetched && errors.Is(err, errRatingsStageDeadline) {
-		p.health.NoteStageCut(prov.Name())
-	}
-	if err != nil && !ownerKeyed && fetched {
+	if err != nil && !ownerKeyed && fetched && !isReask(ctx, prov, err) {
 		// An owner key failing says nothing about the shared source's health: it
 		// is a different credential with its own allowance. Recording it would let
 		// one exhausted owner key set the shared cooldown for every other render.
-		if recordsAgainstTheSource(ctx, err) && p.health.Failure(prov.Name(), err, callerClass) {
+		entered := false
+		if errors.Is(err, errRatingsStageDeadline) {
+			entered = p.health.NoteStageCut(prov.Name(), callerClass)
+		} else if recordsAgainstTheSource(ctx, err) {
+			entered = p.health.Failure(prov.Name(), err, callerClass)
+		}
+		if entered {
 			// The transition into cooldown, logged once, is what makes a failing
 			// source visible instead of silently dropping its badge from every
 			// render. Naming the reason matters as much: reporting a rejected
 			// key or a malformed reply as a rate limit sends whoever reads this
 			// to the wrong place.
 			var rl *provider.RateLimitError
-			reason := "is failing"
+			reason, cause := "is failing", "outage"
 			// Searching a mechanism's own name has to find the cause, not only
 			// its consequences on every later render.
 			gate := provider.GateFailureBreaker
 			if errors.As(err, &rl) {
-				reason = "is rate-limited"
+				reason, cause = "is rate-limited", "rate_limit"
 				gate = provider.GateCooldown
 			}
 			// The class alone cannot say whether a person or an unnamed sweep
@@ -1118,7 +1141,7 @@ func (p *Pipeline) fetchRatingsResilient(ctx context.Context, prov provider.Prov
 			// and widens the hold to both classes.
 			p.log().WarnContext(ctx, "A ratings source "+reason+" and is held out until it recovers",
 				"id", logging.RequestID(ctx), "source", prov.Name(),
-				"gate", gate, "caller_class", callerClass.String(),
+				"gate", gate, "cause", cause, "caller_class", callerClass.String(),
 				"caller_identified", provider.CallerClassIdentified(ctx),
 				"user_agent", provider.CallerAgentFrom(ctx), "error", err)
 		}
@@ -1215,6 +1238,7 @@ func New(reg *provider.Registry) *Pipeline {
 		}},
 		logger:  slog.Default(),
 		ratings: newRatingsCache(DefaultRatingsCacheTTL, slog.Default()),
+		slow:    newSlowTitles(),
 		marks:   newCustomMarkStore(slog.Default(), publicDial),
 	}
 	p.wireRatingsHealth()
@@ -1551,6 +1575,7 @@ func (p *Pipeline) Render(ctx context.Context, req Request) (*Result, error) {
 	p.applyTopRatedRank(meta, req.MediaID)
 	result.RatingProviders = ratingProviders
 	result.StaleRatings = staleRatings.Load()
+	result.FreshFor = faults.capFreshFor(result.FreshFor)
 	result.Degraded = degraded
 	result.DegradedByUs = degraded && !sourceFault
 	result.DegradedByQueue = result.DegradedByUs && queueHeld
@@ -3133,6 +3158,7 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 	answers := make([]*provider.MediaMeta, len(called))
 	var degraded, sourceFault, queueHeld atomic.Bool
 	degradedFlags := make([]bool, len(called))
+	unanswered := make([]bool, len(called))
 
 	// A supplier that costs nothing to consult is asked before the rest. Where
 	// it has the title, the sources it answered for need no other supplier and
@@ -3224,6 +3250,10 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 			// the count means what its name says.
 			switch {
 			case err != nil:
+				unanswered[i] = gaveNoAnswer(ctx, err)
+				if provider.IsNotFound(err) {
+					p.slow.answered(slowTitleKey(ctx, prov, req))
+				}
 				p.log().Log(ctx, didNotAnswerLevel(err), "A ratings source did not answer",
 					"id", logging.RequestID(ctx), "source", prov.Name(),
 					"media_id", req.MediaID, "took_ms", time.Since(started).Milliseconds(),
@@ -3232,6 +3262,7 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 				// Already logged where the memory was read, with the gate and
 				// the age. Logging it here as well would count it as an answer.
 			default:
+				p.slow.answered(slowTitleKey(ctx, prov, req))
 				p.log().InfoContext(ctx, "A ratings source answered",
 					"id", logging.RequestID(ctx), "source", prov.Name(),
 					"media_id", req.MediaID, "took_ms", time.Since(started).Milliseconds(),
@@ -3348,6 +3379,12 @@ func (p *Pipeline) collectRatingsWithProviders(ctx context.Context, req Request,
 		}
 		if contributed {
 			contributors = append(contributors, called[i].Name())
+		}
+	}
+	wanted := wantedSources(req.Config, req.ContentType)
+	for i, prov := range called {
+		if unanswered[i] && leftABadgeMissing(prov, wanted, seen, req.Config.Awards && !artwork.Awards.Has()) {
+			p.noteSlowTitle(ctx, prov, askAbout(req, prov), artwork)
 		}
 	}
 	var degradedSources []string

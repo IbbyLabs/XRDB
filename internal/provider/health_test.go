@@ -215,8 +215,8 @@ func TestRepeatedPlainFailuresHoldTheSourceOut(t *testing.T) {
 func TestBreakerHoldsLongerEachTimeItTripsAgain(t *testing.T) {
 	h, clk := newClockedHealth()
 	plain := timedOut()
-	trip := func() time.Duration {
-		failAcrossSpan(h, clk, "mdblist", plain, CallerInteractive, failureBreakerThreshold)
+	trip := func(failures int) time.Duration {
+		failAcrossSpan(h, clk, "mdblist", plain, CallerInteractive, failures)
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		src := h.sources["mdblist"]
@@ -226,7 +226,7 @@ func TestBreakerHoldsLongerEachTimeItTripsAgain(t *testing.T) {
 		return src.cooldownUntil[CallerInteractive].Sub(clk.now()).Round(time.Second)
 	}
 
-	first := trip()
+	first := trip(failureBreakerThreshold)
 	if first < 29*time.Second || first > 31*time.Second {
 		t.Fatalf("first hold = %s, want ~%s", first, failureCooldown)
 	}
@@ -235,7 +235,8 @@ func TestBreakerHoldsLongerEachTimeItTripsAgain(t *testing.T) {
 	h.sources["mdblist"].cooldownUntil = [callerClassCount]time.Time{}
 	h.mu.Unlock()
 
-	second := trip()
+	// The streak still stands, so one more failure trips it.
+	second := trip(1)
 	if second <= first {
 		t.Errorf("second hold = %s, want longer than the first (%s)", second, first)
 	}
@@ -363,8 +364,8 @@ func TestTimeoutsAreSplitFromOtherFailures(t *testing.T) {
 
 func TestStageCutsCountAgainstNothingElse(t *testing.T) {
 	h := NewHealthTracker(10, time.Hour)
-	h.NoteStageCut("wikidata")
-	h.NoteStageCut("wikidata")
+	h.NoteStageCut("wikidata", CallerInteractive)
+	h.NoteStageCut("wikidata", CallerInteractive)
 	s := h.Snapshot()[0]
 	if s.StageCuts != 2 || s.Failures != 0 || s.Successes != 0 || !s.Healthy {
 		t.Fatalf("got %+v", s)

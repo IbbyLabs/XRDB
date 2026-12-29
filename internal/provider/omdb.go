@@ -149,7 +149,7 @@ func (o *OMDB) Fetch(ctx context.Context, mediaType, id string) (*MediaMeta, err
 			// bare — an unclassified error counts for nothing.
 			return nil, fmt.Errorf("omdb: API error: %s: %w", result.Error, ErrSourceFault)
 		}
-		return nil, fmt.Errorf("omdb: API error: %s: %w", result.Error, errNotFound)
+		return nil, fmt.Errorf("omdb: API error: %s: %w", result.Error, ErrAnsweredNotFound)
 	}
 
 	meta := &MediaMeta{}
@@ -184,9 +184,19 @@ func (o *OMDB) Fetch(ctx context.Context, mediaType, id string) (*MediaMeta, err
 		}
 	}
 	if len(meta.Ratings) == 0 {
-		return nil, fmt.Errorf("omdb: no ratings found for %s: %w", id, errNotFound)
+		return nil, fmt.Errorf("omdb: no ratings found for %s: %w", id, ErrAnsweredNotFound)
 	}
 	return meta, nil
+}
+
+// omdbCheckTitle is a title OMDb has always carried, asked only to learn whether
+// OMDb is answering.
+const omdbCheckTitle = "tt0111161"
+
+// CheckAnswering asks OMDb for a well-known title on the server's own key.
+func (o *OMDB) CheckAnswering(ctx context.Context) error {
+	_, err := o.Fetch(ctx, "movie", omdbCheckTitle)
+	return err
 }
 
 // omdbKeyRejected reports whether an OMDb error message is about the key rather

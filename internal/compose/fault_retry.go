@@ -15,6 +15,8 @@ type faultRetry struct {
 	mu      sync.Mutex
 	longest time.Duration
 	unknown bool
+	// slowKeep is the shortest keep a slow title set, zero for none.
+	slowKeep time.Duration
 }
 
 type faultRetryKey struct{}
@@ -43,6 +45,32 @@ func (fr *faultRetry) note(wait time.Duration) {
 	if wait > fr.longest {
 		fr.longest = wait
 	}
+}
+
+// noteSlow records that a source gave no answer for the title, and how long the
+// render may be kept because of it.
+func (fr *faultRetry) noteSlow(keep time.Duration) {
+	if fr == nil || keep <= 0 {
+		return
+	}
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+	if fr.slowKeep == 0 || keep < fr.slowKeep {
+		fr.slowKeep = keep
+	}
+}
+
+// capFreshFor is fresh shortened to the slow-title keep, if one was set.
+func (fr *faultRetry) capFreshFor(fresh time.Duration) time.Duration {
+	if fr == nil {
+		return fresh
+	}
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+	if fr.slowKeep > 0 && (fresh <= 0 || fr.slowKeep < fresh) {
+		return fr.slowKeep
+	}
+	return fresh
 }
 
 // after is the wait until every faulted source should answer, or zero if any

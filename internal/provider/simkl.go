@@ -282,7 +282,7 @@ func (s *SIMKL) fetchSegment(ctx context.Context, segment, simklID, origID strin
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("simkl: %s not found for %q: %w", segment, origID, errNotFound)
+		return nil, fmt.Errorf("simkl: %s not found for %q: %w", segment, origID, ErrAnsweredNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, HTTPFault("simkl", resp.StatusCode)
@@ -447,7 +447,7 @@ func (s *SIMKL) fetchIDByIMDB(ctx context.Context, imdbID string) (string, error
 		if keyFrom(ctx, KeySIMKL) == "" {
 			s.rememberMiss(imdbID)
 		}
-		return "", fmt.Errorf("simkl: no match for imdb id %q: %w", imdbID, errNotFound)
+		return "", fmt.Errorf("simkl: no match for imdb id %q: %w", imdbID, ErrAnsweredNotFound)
 	}
 	return m[1], nil
 }

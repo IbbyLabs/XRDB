@@ -212,7 +212,7 @@ func (t *Trakt) traktGet(ctx context.Context, path string, out any) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusNoContent {
-		return fmt.Errorf("trakt: nothing at %s: %w", path, errNotFound)
+		return fmt.Errorf("trakt: nothing at %s: %w", path, ErrAnsweredNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return HTTPFault("trakt", resp.StatusCode)

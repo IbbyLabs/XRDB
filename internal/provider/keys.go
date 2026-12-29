@@ -129,6 +129,17 @@ func HasOwnerKey(ctx context.Context, name string) bool {
 	return keyFrom(ctx, name) != ""
 }
 
+// OwnerKeyTag is a short digest of the owner's credential for name, or "" when the
+// render uses the server's. It tells owners apart without holding the key.
+func OwnerKeyTag(ctx context.Context, name string) string {
+	k := keyFrom(ctx, name)
+	if k == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(k))
+	return hex.EncodeToString(sum[:8])
+}
+
 // keyFrom returns the owner-supplied credential for name, or "" when the render
 // should use the server's.
 func keyFrom(ctx context.Context, name string) string {

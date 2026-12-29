@@ -224,7 +224,7 @@ func (m *MDBList) fetchAlternate(ctx context.Context, id string) (*MediaMeta, er
 		return nil, fmt.Errorf("mdblist alternate: decode response: %w", err)
 	}
 	if payload.Response != nil && !*payload.Response {
-		return nil, fmt.Errorf("mdblist alternate: %q: %s: %w", id, payload.Error, errNotFound)
+		return nil, fmt.Errorf("mdblist alternate: %q: %s: %w", id, payload.Error, ErrAnsweredNotFound)
 	}
 	return &MediaMeta{
 		Ratings:       parseMDBListRatings(payload),
@@ -261,7 +261,7 @@ func (m *MDBList) fetchType(ctx context.Context, mdbType, id string) (*MediaMeta
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return nil, fmt.Errorf("mdblist: unauthorized (check api key): %w", HTTPFault("mdblist", resp.StatusCode))
 	case http.StatusNotFound:
-		return nil, fmt.Errorf("mdblist: %s not found for %q: %w", mdbType, id, errNotFound)
+		return nil, fmt.Errorf("mdblist: %s not found for %q: %w", mdbType, id, ErrAnsweredNotFound)
 	}
 	if resp.StatusCode >= 500 {
 		return nil, fmt.Errorf("%w: %w", HTTPFault("mdblist", resp.StatusCode), errHostUnreachable)

@@ -24,6 +24,8 @@ type HealthTracker struct {
 	lru     *list.List               // front = least recently used
 	max     int
 	ttl     time.Duration
+	// checks holds the outage check of each source that has one.
+	checks map[string]*outageCheck
 	// now is swapped in tests so no test waits on a real clock.
 	now func() time.Time
 }
@@ -36,6 +38,10 @@ type sourceState struct {
 	consecutiveFail int
 	// failStreakStart is when the current run of failures began; zero when none.
 	failStreakStart time.Time
+	// unanswered counts failures since the source last answered about any title,
+	// and unansweredSince is when that run began. Only an answer resets them.
+	unanswered      int
+	unansweredSince time.Time
 	// consecutiveEmpty counts answers in a row carrying no ratings. A markup
 	// change answers empty rather than erroring, so consecutiveFail never moves
 	// for it.
@@ -249,11 +255,10 @@ func (h *HealthTracker) Success(source, key string, meta *MediaMeta) (recovered 
 	st.cooldownUntil = [callerClassCount]time.Time{}
 	st.cooldownReason = [callerClassCount]string{}
 	st.lastSuccess = h.clock()
-	st.consecutiveFail = 0
-	st.failStreakStart = time.Time{}
+	st.clearStreakLocked()
+	st.unanswered, st.unansweredSince = 0, time.Time{}
 	st.consecutiveUncounted = 0
 	st.consecutiveEmpty = 0
-	st.breakerTrips = 0
 	st.successes++
 	// An empty content type is the ordinary case rather than a missing value, so
 	// it is a bucket like any other. Requiring one here left this inert.
@@ -283,10 +288,9 @@ func (h *HealthTracker) Empty(source string) {
 	defer h.mu.Unlock()
 
 	st := h.stateLocked(source)
-	st.consecutiveFail = 0
-	st.failStreakStart = time.Time{}
+	st.clearStreakLocked()
+	st.unanswered, st.unansweredSince = 0, time.Time{}
 	st.consecutiveUncounted = 0
-	st.breakerTrips = 0
 	st.consecutiveEmpty++
 	st.successes++
 }
@@ -403,6 +407,13 @@ func (h *HealthTracker) Failure(source string, err error, class CallerClass) (en
 			}
 			return false
 		}
+		if errors.Is(err, ErrAnsweredNotFound) {
+			h.mu.Lock()
+			st := h.stateLocked(source)
+			st.clearStreakLocked()
+			st.unanswered, st.unansweredSince = 0, time.Time{}
+			h.mu.Unlock()
+		}
 		if err != nil {
 			slog.Default().Debug("Not counting an error against the source's health",
 				"source", source, "error", err)
@@ -414,34 +425,9 @@ func (h *HealthTracker) Failure(source string, err error, class CallerClass) (en
 
 	st := h.stateLocked(source)
 	wasCooling := h.clock().Before(st.cooldownUntil[class])
-	// A refusal a sweep provoked holds the sweep off. A refusal a person hit
-	// holds everyone off: if the source will not answer an ordinary render it
-	// will not answer a crawl either.
-	//
-	// Which classes count as a sweep is TreatedAsBulk's to decide.
-	hold := func(until time.Time, reason string) bool {
-		classes := make([]CallerClass, 0, callerClassCount)
-		for c := CallerClass(0); int(c) < callerClassCount; c++ {
-			if class == CallerInteractive || TreatedAsBulk(c) {
-				classes = append(classes, c)
-			}
-		}
-		set := false
-		for _, c := range classes {
-			if until.After(st.cooldownUntil[c]) {
-				st.cooldownUntil[c] = until
-				st.cooldownReason[c] = reason
-				set = true
-			}
-		}
-		return set
-	}
 	st.healthy = false
 	st.lastFailure = h.clock()
-	if st.consecutiveFail == 0 {
-		st.failStreakStart = st.lastFailure
-	}
-	st.consecutiveFail++
+	st.countFailureLocked(st.lastFailure)
 	st.failures++
 	if isTimeout(err) {
 		st.timeouts++
@@ -469,7 +455,7 @@ func (h *HealthTracker) Failure(source string, err error, class CallerClass) (en
 		if rl.QuotaExhausted {
 			wait = quotaCooldown
 		}
-		if hold(h.clock().Add(wait), CooldownRateLimit) {
+		if st.holdLocked(class, h.clock().Add(wait), CooldownRateLimit) {
 			st.cooldowns++
 		}
 		enteredCooldown = !wasCooling && h.clock().Before(st.cooldownUntil[class])
@@ -479,20 +465,10 @@ func (h *HealthTracker) Failure(source string, err error, class CallerClass) (en
 	// answers nothing and carries no Retry-After, so the branch above never fires
 	// and the next render pays the same wait again. Hold a repeatedly failing
 	// source out the same way, whatever it failed with.
-	if st.breakerDueLocked(h.clock()) {
-		// Each hold that ends in another round of failures doubles the next one, so
-		// a source that cannot serve the current demand settles instead of being
-		// probed every cooldown. A success resets it, so one that genuinely comes
-		// back is picked up at full speed.
-		wait := failureCooldown << min(st.breakerTrips, failureBackoffShifts)
-		if wait > maxCooldown {
-			wait = maxCooldown
-		}
-		if hold(h.clock().Add(wait), CooldownFailureBreaker) {
-			st.cooldowns++
-			st.breakerTrips++
-		}
-		enteredCooldown = !wasCooling && h.clock().Before(st.cooldownUntil[class])
+	//
+	// Failures landing after the hold began belong to the same incident.
+	if !wasCooling && h.settleStreakLocked(source, st, class, rl == nil) {
+		enteredCooldown = h.clock().Before(st.cooldownUntil[class])
 	}
 	return enteredCooldown
 }
@@ -666,14 +642,27 @@ func copyCounts(m map[string]int64) map[string]int64 {
 // with an empty badge is a person looking at a poster with no rating, so it is
 // real damage and belongs in the total. It is kept in its own tally because only
 // the shared count answers "did our own pacing get better".
-// NoteStageCut records a fetch the ratings stage bound cut off.
-func (h *HealthTracker) NoteStageCut(source string) {
+// NoteStageCut records a fetch the ratings stage bound cut off, and reports
+// whether it newly held the source out. Only a source with an outage check can be
+// held by one: the bound can fire before the source's own timeout, and the check
+// tells a slow title from an outage.
+func (h *HealthTracker) NoteStageCut(source string, class CallerClass) (enteredCooldown bool) {
 	if h == nil {
-		return
+		return false
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.stateLocked(source).stageCuts++
+	st := h.stateLocked(source)
+	st.stageCuts++
+	if h.checks[source] == nil {
+		return false
+	}
+	now := h.clock()
+	st.countFailureLocked(now)
+	if now.Before(st.cooldownUntil[class]) {
+		return false
+	}
+	return h.settleStreakLocked(source, st, class, true)
 }
 
 func (h *HealthTracker) NoteHeldOutEmpty(source, gate string, ownerKeyed bool) {

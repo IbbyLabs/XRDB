@@ -31,6 +31,7 @@ const (
 	backfillOwnerKeyed   = "skipped_owner_key"
 	backfillNotPerson    = "skipped_not_interactive"
 	backfillOff          = "off"
+	backfillDayFull      = "skipped_daily_limit"
 )
 
 type backfillItem struct {
@@ -40,6 +41,8 @@ type backfillItem struct {
 	prov    provider.Provider
 	req     Request
 	artwork *provider.MediaMeta
+	// due is the earliest the fetch may start.
+	due time.Time
 }
 
 // ratingsBackfill fetches titles a render was held out of by a pacing queue, so
@@ -54,6 +57,17 @@ type ratingsBackfill struct {
 	run        func(context.Context, backfillItem) error
 	retryDelay func(source string) time.Duration
 	logger     *slog.Logger
+
+	// why names what queued the titles, for the logs.
+	why string
+	// delay holds every title back this long. It is the same for all of them, so
+	// the queue stays in due order.
+	delay   time.Duration
+	workers int
+	// perDay caps the titles taken in a UTC day, zero for no cap.
+	perDay int
+	day    string
+	taken  int
 
 	dropped atomic.Int64
 	fetched atomic.Int64
@@ -71,6 +85,8 @@ func newRatingsBackfill(size int, run func(context.Context, backfillItem) error,
 		run:        run,
 		retryDelay: backfillRetryDelay,
 		logger:     logger,
+		why:        "pacing_queue",
+		workers:    1,
 	}
 }
 
@@ -99,9 +115,15 @@ func (b *ratingsBackfill) enqueue(it backfillItem) string {
 		b.mu.Unlock()
 		return backfillAlreadyQueue
 	}
+	if !b.dayHasRoomLocked() {
+		b.mu.Unlock()
+		return backfillDayFull
+	}
+	it.due = time.Now().Add(b.delay)
 	select {
 	case b.items <- it:
 		b.pending[it.key] = struct{}{}
+		b.taken++
 		b.mu.Unlock()
 		return backfillQueued
 	default:
@@ -116,6 +138,15 @@ func (b *ratingsBackfill) enqueue(it backfillItem) string {
 	return backfillDropped
 }
 
+// dayHasRoomLocked starts a new count when the UTC day turns and reports whether
+// the day's cap leaves room. Called with b.mu held.
+func (b *ratingsBackfill) dayHasRoomLocked() bool {
+	if today := time.Now().UTC().Format(time.DateOnly); b.day != today {
+		b.day, b.taken = today, 0
+	}
+	return b.perDay <= 0 || b.taken < b.perDay
+}
+
 func (b *ratingsBackfill) finish(key string) {
 	b.mu.Lock()
 	delete(b.pending, key)
@@ -126,7 +157,14 @@ func (b *ratingsBackfill) start(parent context.Context) {
 	ctx, cancel := context.WithCancel(parent)
 	b.cancel = cancel
 	b.done = make(chan struct{})
-	go b.work(ctx)
+	var wg sync.WaitGroup
+	for range b.workers {
+		wg.Go(func() { b.work(ctx) })
+	}
+	go func() {
+		wg.Wait()
+		close(b.done)
+	}()
 }
 
 // stop ends the worker and waits briefly for it. Titles still queued are
@@ -144,15 +182,29 @@ func (b *ratingsBackfill) stop() {
 }
 
 func (b *ratingsBackfill) work(ctx context.Context) {
-	defer close(b.done)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case it := <-b.items:
+			if !sleepUntil(ctx, it.due) {
+				return
+			}
 			b.process(ctx, it)
 			b.finish(it.key)
 		}
+	}
+}
+
+// sleepUntil waits for due and reports false if ctx ended first.
+func sleepUntil(ctx context.Context, due time.Time) bool {
+	timer := time.NewTimer(time.Until(due))
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
 	}
 }
 
@@ -166,7 +218,7 @@ func (b *ratingsBackfill) process(ctx context.Context, it backfillItem) {
 			n := b.fetched.Add(1)
 			if n == 1 || isPowerOfTenCount(n) {
 				b.log().InfoContext(it.ctx, "Fetched a held title's rating in the background",
-					"triggered_by", logging.RequestID(it.ctx), "source", source,
+					"triggered_by", logging.RequestID(it.ctx), "source", source, "why", b.why,
 					"media_id", it.req.MediaID, "attempts", attempt, "fetched_total", n)
 			}
 			return
@@ -177,7 +229,7 @@ func (b *ratingsBackfill) process(ctx context.Context, it backfillItem) {
 		if !errors.Is(err, provider.ErrPacerBacklog) || attempt >= backfillAttempts {
 			n := b.gaveUp.Add(1)
 			b.log().DebugContext(it.ctx, "A held title's background fetch did not answer",
-				"triggered_by", logging.RequestID(it.ctx), "source", source,
+				"triggered_by", logging.RequestID(it.ctx), "source", source, "why", b.why,
 				"media_id", it.req.MediaID, "attempts", attempt,
 				"gate", provider.HoldOutGate(err), "error", err, "gave_up_total", n)
 			return
@@ -192,8 +244,9 @@ func (b *ratingsBackfill) process(ctx context.Context, it backfillItem) {
 	}
 }
 
-// StartRatingsBackfill starts the worker that fetches titles held out by a
-// pacing queue. size is the queue bound; 0 or less leaves it off.
+// StartRatingsBackfill starts the workers that fetch titles held out by a pacing
+// queue, and those that ask again for titles a source gave no answer for. size
+// bounds each queue; 0 or less leaves both off.
 func (p *Pipeline) StartRatingsBackfill(ctx context.Context, size int, logger *slog.Logger) {
 	if p == nil {
 		return
@@ -209,14 +262,22 @@ func (p *Pipeline) StartRatingsBackfill(ctx context.Context, size int, logger *s
 		"queue_size", size, "workers", 1, "attempts", backfillAttempts,
 		"caller_class", provider.CallerBulk.String(), "triggered_by_gate", provider.GatePacerBacklog,
 		"owner_keyed", "skipped")
+
+	r := newRatingsBackfill(size, p.runBackfill, logger)
+	r.why, r.delay, r.workers, r.perDay = "slow_title", slowTitleReaskDelay, slowTitleReaskers, slowTitleReasksPerDay
+	r.start(ctx)
+	p.reask = r
+	logger.Info("Titles a source gave no answer for will be asked for again",
+		"queue_size", size, "workers", r.workers, "after_ms", r.delay.Milliseconds(), "per_day", r.perDay)
 }
 
-// StopRatingsBackfill stops the backfill worker.
+// StopRatingsBackfill stops the background fetches.
 func (p *Pipeline) StopRatingsBackfill() {
 	if p == nil {
 		return
 	}
 	p.backfill.stop()
+	p.reask.stop()
 }
 
 // queueBackfill asks for a held title to be fetched in the background. Only a
@@ -232,18 +293,22 @@ func (p *Pipeline) queueBackfill(ctx context.Context, prov provider.Provider, re
 	if provider.CallerClassFrom(ctx) != provider.CallerInteractive {
 		return backfillNotPerson
 	}
+	return p.backfill.enqueue(newBackfillItem(ctx, prov, req, artwork))
+}
+
+func newBackfillItem(ctx context.Context, prov provider.Provider, req Request, artwork *provider.MediaMeta) backfillItem {
 	var art *provider.MediaMeta
 	if artwork != nil {
 		copied := *artwork
 		art = &copied
 	}
-	return p.backfill.enqueue(backfillItem{
+	return backfillItem{
 		key:     ratingsKey(prov.Name(), req.ContentType, ratingsCacheID(ctx, prov, req.MediaID)),
 		ctx:     backfillContext(ctx),
 		prov:    prov,
 		req:     req,
 		artwork: art,
-	})
+	}
 }
 
 // backfillContext keeps a render's values and drops its cancellation and the

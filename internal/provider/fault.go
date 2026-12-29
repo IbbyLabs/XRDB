@@ -1,8 +1,10 @@
 package provider
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 )
@@ -33,7 +35,7 @@ var ErrSourceFault = errors.New("provider: the source is at fault")
 func HTTPFault(source string, status int) error {
 	switch {
 	case status == http.StatusNotFound || status == http.StatusGone:
-		return fmt.Errorf("%s: http %d: %w", source, status, errNotFound)
+		return fmt.Errorf("%s: http %d: %w", source, status, ErrAnsweredNotFound)
 	case status >= 500:
 		return fmt.Errorf("%s: http %d: %w", source, status, ErrSourceFault)
 	default:
@@ -51,6 +53,19 @@ type UncountedStatus struct {
 }
 
 func (e *UncountedStatus) Error() string { return fmt.Sprintf("%s: http %d", e.Source, e.Status) }
+
+// GaveNoAnswer reports whether err left a title without an answer that asking
+// again may get: no reply, a failing source, or a reply that could not be read.
+// Rate limits and our own gates are not in it.
+func GaveNoAnswer(err error) bool {
+	if err == nil || errors.Is(err, ErrRateLimited) {
+		return false
+	}
+	var unreadable *json.SyntaxError
+	return RecordsAgainstHealth(err) || errors.Is(err, errWikidataBatchShared) ||
+		errors.Is(err, ErrUpstreamUnavailable) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.As(err, &unreadable)
+}
 
 // RecordsAgainstHealth reports whether an error is evidence about the source
 // rather than about one title, one request, or one of our own queues.

@@ -17,6 +17,7 @@ ignored, so this header text costs nothing.
 - It is used mainly through Stremio-style addons, and also writes artwork to folders for Plex and Jellyfin.
 - A render is described entirely by its config, so the same title can look different in two libraries at once.
 - Renders are cached; a render missing a badge because a source failed is cached only briefly so it corrects itself once the source recovers.
+- When a source gives no answer for one title, and no other source supplies the badge, the poster is drawn without it and kept for 5 minutes, then 20 minutes, then an hour if it still gets no answer. After that it is kept for the normal time, until a day has passed. A slow OMDb title is also asked for again in the background about 3 minutes later. Slow titles alone do not pause OMDb: it is paused only when it also fails to answer for a well-known title, or answers for nothing at all 20 times in a row. Any older answer saying a slow answer leaves a badge missing for days is out of date.
 
 ## Ratings
 
