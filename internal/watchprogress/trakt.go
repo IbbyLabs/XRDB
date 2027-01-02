@@ -250,11 +250,12 @@ func (c *TraktClient) PollDevice(ctx context.Context, deviceCode string) (PollRe
 			return PollPending, Tokens{}, err
 		}
 		return PollLinked, t, nil
-	case http.StatusBadRequest:
+	case http.StatusBadRequest, http.StatusConflict:
+		// A conflict is a code already traded in by another poll, which stores the link.
 		return PollPending, Tokens{}, nil
 	case http.StatusTooManyRequests:
 		return PollSlowDown, Tokens{}, nil
-	case http.StatusNotFound, http.StatusConflict, http.StatusGone:
+	case http.StatusNotFound, http.StatusGone:
 		return PollExpired, Tokens{}, nil
 	case http.StatusTeapot:
 		return PollDenied, Tokens{}, nil

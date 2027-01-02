@@ -43,6 +43,7 @@ const (
 type TokenStore interface {
 	TraktAuth(profileID string) (*profile.TraktAuth, error)
 	SetTraktAuth(profileID string, a *profile.TraktAuth) error
+	ChangeTraktAuth(profileID string, change func(now *profile.TraktAuth) (*profile.TraktAuth, bool)) error
 	CanStoreSecrets() bool
 }
 
@@ -513,13 +514,24 @@ func (s *Service) freshAuth(ctx context.Context, profileID string, auth *profile
 	}
 	t, err := s.client.Refresh(ctx, stored.RefreshToken)
 	if errors.Is(err, ErrInvalidGrant) {
-		if now, serr := s.store.TraktAuth(profileID); serr == nil && now.Linked() && now.RefreshToken != stored.RefreshToken {
-			return now, nil
-		}
-		relink := &profile.TraktAuth{NeedsRelink: true}
-		if serr := s.store.SetTraktAuth(profileID, relink); serr != nil {
+		var newer *profile.TraktAuth
+		serr := s.store.ChangeTraktAuth(profileID, func(now *profile.TraktAuth) (*profile.TraktAuth, bool) {
+			newer = nil
+			if !now.Linked() {
+				return nil, false
+			}
+			if now.RefreshToken != stored.RefreshToken {
+				newer = now
+				return nil, false
+			}
+			return profile.TraktAuth{NeedsRelink: true}.WithDeviceOf(now), true
+		})
+		if serr != nil {
 			s.log.ErrorContext(ctx, "Could not record that a Trakt link needs renewing",
 				"id", logging.RequestID(ctx), "profile_id", profileID, "error", serr)
+		}
+		if newer != nil {
+			return newer, nil
 		}
 		s.log.WarnContext(ctx, "Trakt refused a profile's refresh token, so the owner has to link Trakt again",
 			"id", logging.RequestID(ctx), "profile_id", profileID)
@@ -529,7 +541,24 @@ func (s *Service) freshAuth(ctx context.Context, profileID string, auth *profile
 		return nil, err
 	}
 	next := &profile.TraktAuth{AccessToken: t.AccessToken, RefreshToken: t.RefreshToken, ExpiresAt: t.ExpiresAt(s.now()), IssuedAt: t.IssuedAt(s.now())}
-	if err := s.store.SetTraktAuth(profileID, next); err != nil {
+	var kept *profile.TraktAuth
+	replaced := false
+	err = s.store.ChangeTraktAuth(profileID, func(now *profile.TraktAuth) (*profile.TraktAuth, bool) {
+		kept = now
+		// A refusal seen by another replica is of the token this pair replaces.
+		replaced = now != nil && (now.NeedsRelink || now.RefreshToken == stored.RefreshToken && now.Linked())
+		return next.WithDeviceOf(now), replaced
+	})
+	if err == nil && !replaced {
+		s.log.InfoContext(ctx, "A profile's Trakt link was changed during a token refresh, so the newer one is kept",
+			"id", logging.RequestID(ctx), "profile_id", profileID, "linked", kept.Linked())
+		s.revokeUnused(ctx, profileID, next, kept)
+		if !kept.Linked() {
+			return nil, ErrInvalidGrant
+		}
+		return kept, nil
+	}
+	if err != nil {
 		// The old refresh token is spent, so this pair is the only one left.
 		s.log.ErrorContext(ctx, "Could not store a refreshed Trakt token; the owner may have to link Trakt again",
 			"id", logging.RequestID(ctx), "profile_id", profileID, "error", err)
@@ -577,8 +606,7 @@ type LinkStart struct {
 // StartLink asks Trakt for a device code and keeps it on the profile. An
 // existing link stays in place until the new one is approved.
 func (s *Service) StartLink(ctx context.Context, profileID string) (LinkStart, error) {
-	auth, err := s.store.TraktAuth(profileID)
-	if err != nil {
+	if _, err := s.store.TraktAuth(profileID); err != nil {
 		return LinkStart{}, err
 	}
 	dc, err := s.client.StartDevice(ctx)
@@ -589,14 +617,18 @@ func (s *Service) StartLink(ctx context.Context, profileID string) (LinkStart, e
 	if interval < int(minPollInterval/time.Second) {
 		interval = int(minPollInterval / time.Second)
 	}
-	next := profile.TraktAuth{}
-	if auth != nil {
-		next = *auth
+	device := &profile.TraktAuth{
+		DeviceCode:      dc.DeviceCode,
+		DeviceExpiresAt: s.now().Add(time.Duration(dc.ExpiresIn) * time.Second).Unix(),
+		DeviceInterval:  interval,
 	}
-	next.DeviceCode = dc.DeviceCode
-	next.DeviceExpiresAt = s.now().Add(time.Duration(dc.ExpiresIn) * time.Second).Unix()
-	next.DeviceInterval = interval
-	if err := s.store.SetTraktAuth(profileID, &next); err != nil {
+	err = s.store.ChangeTraktAuth(profileID, func(now *profile.TraktAuth) (*profile.TraktAuth, bool) {
+		if now == nil {
+			return device, true
+		}
+		return now.WithDeviceOf(device), true
+	})
+	if err != nil {
 		return LinkStart{}, err
 	}
 	s.mu.Lock()
@@ -622,10 +654,7 @@ func (s *Service) PollLink(ctx context.Context, profileID string) (string, error
 		return "", err
 	}
 	if auth == nil || auth.DeviceCode == "" {
-		if auth.Linked() {
-			return LinkLinked, nil
-		}
-		return LinkNone, nil
+		return linkState(auth), nil
 	}
 	now := s.now()
 	if now.Unix() >= auth.DeviceExpiresAt {
@@ -651,8 +680,21 @@ func (s *Service) PollLink(ctx context.Context, profileID string) (string, error
 	switch result {
 	case PollLinked:
 		next := &profile.TraktAuth{AccessToken: t.AccessToken, RefreshToken: t.RefreshToken, ExpiresAt: t.ExpiresAt(now), IssuedAt: t.IssuedAt(now)}
-		if err := s.store.SetTraktAuth(profileID, next); err != nil {
+		var now *profile.TraktAuth
+		wanted := false
+		err := s.store.ChangeTraktAuth(profileID, func(stored *profile.TraktAuth) (*profile.TraktAuth, bool) {
+			now = stored
+			wanted = now != nil && now.DeviceCode == auth.DeviceCode
+			return next, wanted
+		})
+		if err != nil {
 			return "", err
+		}
+		if !wanted {
+			s.log.InfoContext(ctx, "A Trakt link was approved after the profile stopped waiting for it, so it is not used",
+				"id", logging.RequestID(ctx), "profile_id", profileID)
+			s.revokeUnused(ctx, profileID, next, now)
+			return linkState(now), nil
 		}
 		s.forgetPoll(profileID)
 		s.Invalidate(profileID)
@@ -660,15 +702,37 @@ func (s *Service) PollLink(ctx context.Context, profileID string) (string, error
 			"id", logging.RequestID(ctx), "profile_id", profileID)
 		return LinkLinked, nil
 	case PollSlowDown:
-		next := *auth
-		next.DeviceInterval = int(interval/time.Second) + 5
-		return LinkPending, s.store.SetTraktAuth(profileID, &next)
+		return LinkPending, s.changeDevice(profileID, auth.DeviceCode, &profile.TraktAuth{
+			DeviceCode: auth.DeviceCode, DeviceExpiresAt: auth.DeviceExpiresAt, DeviceInterval: int(interval/time.Second) + 5,
+		})
 	case PollExpired:
 		return LinkExpired, s.clearDevice(profileID, auth)
 	case PollDenied:
 		return LinkDenied, s.clearDevice(profileID, auth)
 	}
 	return LinkPending, nil
+}
+
+// linkState names what a stored link amounts to.
+func linkState(auth *profile.TraktAuth) string {
+	switch {
+	case auth != nil && auth.DeviceCode != "":
+		return LinkPending
+	case auth.Linked():
+		return LinkLinked
+	}
+	return LinkNone
+}
+
+// revokeUnused gives back a granted token that stored does not hold, best effort.
+func (s *Service) revokeUnused(ctx context.Context, profileID string, granted, stored *profile.TraktAuth) {
+	if stored != nil && stored.AccessToken == granted.AccessToken {
+		return
+	}
+	if err := s.client.Revoke(ctx, granted.AccessToken); err != nil {
+		s.log.WarnContext(ctx, "Could not revoke a Trakt token that was not needed",
+			"id", logging.RequestID(ctx), "profile_id", profileID, "error", err)
+	}
 }
 
 func (s *Service) forgetPoll(profileID string) {
@@ -679,9 +743,18 @@ func (s *Service) forgetPoll(profileID string) {
 
 func (s *Service) clearDevice(profileID string, auth *profile.TraktAuth) error {
 	s.forgetPoll(profileID)
-	next := *auth
-	next.DeviceCode, next.DeviceExpiresAt, next.DeviceInterval = "", 0, 0
-	return s.store.SetTraktAuth(profileID, &next)
+	return s.changeDevice(profileID, auth.DeviceCode, &profile.TraktAuth{})
+}
+
+// changeDevice moves the link being made under code on to device. A code
+// started since is left alone.
+func (s *Service) changeDevice(profileID, code string, device *profile.TraktAuth) error {
+	return s.store.ChangeTraktAuth(profileID, func(now *profile.TraktAuth) (*profile.TraktAuth, bool) {
+		if now == nil || now.DeviceCode != code {
+			return nil, false
+		}
+		return now.WithDeviceOf(device), true
+	})
 }
 
 // Unlink revokes the token at Trakt, best effort, and forgets the link.

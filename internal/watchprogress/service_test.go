@@ -49,6 +49,20 @@ func (m *memStore) SetTraktAuth(id string, a *profile.TraktAuth) error {
 	return nil
 }
 
+func (m *memStore) ChangeTraktAuth(id string, change func(*profile.TraktAuth) (*profile.TraktAuth, bool)) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := m.auths[id]
+	if now != nil {
+		c := *now
+		now = &c
+	}
+	if next, ok := change(now); ok {
+		m.auths[id] = next
+	}
+	return nil
+}
+
 func (m *memStore) CanStoreSecrets() bool { return true }
 
 // fakeTrakt answers the Trakt routes the service uses and counts each.

@@ -95,3 +95,60 @@ func TestATraktLinkIsRefusedWithoutAnEncryptionKey(t *testing.T) {
 		t.Fatalf("got %v, want ErrNoEncryptionKey", err)
 	}
 }
+
+func TestAChangeToATraktLinkStartsAgainFromANewerOne(t *testing.T) {
+	s, _ := storeWithKey(t)
+	changeStartsAgain(t, s)
+}
+
+func TestPostgresAChangeToATraktLinkStartsAgainFromANewerOne(t *testing.T) {
+	s := postgresStore(t)
+	keyed, _ := storeWithKey(t)
+	s.aead = keyed.aead
+	changeStartsAgain(t, s)
+}
+
+func changeStartsAgain(t *testing.T, s *Store) {
+	t.Helper()
+	if err := s.Save(&Profile{ID: "raced", Type: "poster", Config: json.RawMessage(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	link := func(refresh string) *TraktAuth { return &TraktAuth{AccessToken: "a", RefreshToken: refresh} }
+	if err := s.SetTraktAuth("raced", link("old")); err != nil {
+		t.Fatal(err)
+	}
+	var seen []string
+	err := s.ChangeTraktAuth("raced", func(now *TraktAuth) (*TraktAuth, bool) {
+		seen = append(seen, now.RefreshToken)
+		if len(seen) == 1 {
+			if err := s.SetTraktAuth("raced", link("newer")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return &TraktAuth{NeedsRelink: true}, now.RefreshToken == "old"
+	})
+	if err != nil || strings.Join(seen, " ") != "old newer" {
+		t.Fatalf("saw %v, %v; want old then newer", seen, err)
+	}
+	if got, err := s.TraktAuth("raced"); err != nil || got.NeedsRelink || got.RefreshToken != "newer" {
+		t.Errorf("stored %+v, %v; want the newer link untouched", got, err)
+	}
+	if err := s.ChangeTraktAuth("raced", func(now *TraktAuth) (*TraktAuth, bool) { return link(now.RefreshToken + "+1"), true }); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.TraktAuth("raced"); got.RefreshToken != "newer+1" {
+		t.Errorf("an undisturbed change stored %+v", got)
+	}
+	n := 0
+	err = s.ChangeTraktAuth("raced", func(*TraktAuth) (*TraktAuth, bool) {
+		n++
+		_ = s.SetTraktAuth("raced", link("busy"))
+		return nil, true
+	})
+	if !errors.Is(err, errTraktLinkBusy) || n != traktChangeTries {
+		t.Errorf("a link that never settled: %v after %d tries", err, n)
+	}
+	if err := s.ChangeTraktAuth("missing", func(*TraktAuth) (*TraktAuth, bool) { return link("x"), true }); !errors.Is(err, ErrNotFound) {
+		t.Errorf("changing a missing profile: %v, want ErrNotFound", err)
+	}
+}
