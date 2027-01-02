@@ -3,7 +3,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
-import { useT } from '@/lib/i18n';
+import { useLang, useT } from '@/lib/i18n';
 import {
   changeArtworkPicks, fetchArtworkChoices, loadArtworkPicks,
   type ArtworkChoice, type ArtworkPick, type ArtworkPickKey, type ArtworkPicksChange, type TitleArtwork,
@@ -15,6 +15,7 @@ import { LANG_OPTIONS } from '../configurator-types';
 import { buildPreviewSrc, type ConfiguratorState } from '../configurator-state';
 import { useMediaSearch } from '../media-search';
 import { Icon } from './icons';
+import { Toast } from './toast';
 
 type Surface = ArtworkPick['surface'];
 type OpenProfile = NonNullable<ConfiguratorState['loadedProfile']>;
@@ -40,6 +41,8 @@ interface PicksCtx {
   locked: boolean;
   picks: ArtworkPick[];
   loading: boolean;
+  /** The picker is open. */
+  picking: boolean;
   open: (target?: PickerTarget, surface?: Surface) => void;
   remove: (pick: ArtworkPick) => Promise<void>;
 }
@@ -58,12 +61,27 @@ function samePick(a: ArtworkPickKey, b: ArtworkPickKey) {
 
 const keyOf = ({ kind, tmdbId, surface }: ArtworkPick): ArtworkPickKey => ({ kind, tmdbId, surface });
 
-/** "English", "No text", or the code for a language the list does not name. */
-function languageName(code: string, t: (s: string) => string): string {
-  const base = baseLanguage(code);
-  if (!base) return t('No text');
-  const known = LANG_OPTIONS.find(o => o.id === code.toLowerCase()) ?? LANG_OPTIONS.find(o => o.id === base);
-  return known ? t(known.label) : code.toUpperCase();
+/** The browser's own name for a language, or the code in capitals. */
+function browserName(code: string, lang: string): string {
+  try {
+    const name = new Intl.DisplayNames([lang], { type: 'language', fallback: 'none' }).of(code);
+    if (name) return name.charAt(0).toLocaleUpperCase(lang) + name.slice(1);
+  } catch {
+    // Not a well-formed language code.
+  }
+  return code.toUpperCase();
+}
+
+/** Names a language code: "English", "Croatian" or "No text". */
+function useLanguageName(): (code: string) => string {
+  const t = useT();
+  const lang = useLang();
+  return useCallback(code => {
+    const base = baseLanguage(code);
+    if (!base) return t('No text');
+    const known = LANG_OPTIONS.find(o => o.id === code.toLowerCase()) ?? LANG_OPTIONS.find(o => o.id === base);
+    return known ? t(known.label) : browserName(base, lang);
+  }, [t, lang]);
 }
 
 function choiceMeta(c: ArtworkChoice, t: (s: string, v?: Record<string, string | number>) => string): string {
@@ -165,14 +183,16 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
     setTarget({ target: tgt, surface: surface ?? fallback });
   }, [s.mediaType]);
 
-  const ctx = useMemo<PicksCtx>(() => ({ enabled, locked, picks, loading, open, remove }), [enabled, locked, picks, loading, open, remove]);
+  const close = useCallback(() => setTarget(null), []);
+  const picking = target !== null;
+  const ctx = useMemo<PicksCtx>(() => ({ enabled, locked, picks, loading, picking, open, remove }), [enabled, locked, picks, loading, picking, open, remove]);
 
   return (
     <ArtworkPicksContext.Provider value={ctx}>
       {children}
       {target && (
         <PickerSheet s={s} initial={target.target} initialSurface={target.surface} picks={picks}
-          onClose={() => setTarget(null)}
+          onClose={close}
           onUse={async pick => {
             if (await persist({ set: [pick] }, pick, t('{title} now uses the {surface} you chose', { title: titleOf(pick), surface: t(SURFACES.find(x => x.id === pick.surface)?.label ?? '').toLowerCase() }))) setTarget(null);
           }}
@@ -184,23 +204,24 @@ export function ArtworkPicksProvider({ s, locked, children }: { s: ConfiguratorS
   );
 }
 
-function useSheetFocus(ref: React.RefObject<HTMLDivElement | null>, onClose: () => void) {
+/** Focus starts on the search box, or on the sheet when a title is already open. */
+function useSheetFocus(ref: React.RefObject<HTMLDivElement | null>, onClose: () => void, search: boolean) {
   useEffect(() => {
     const root = document.documentElement;
     const before = document.activeElement as HTMLElement | null;
     const prev = root.style.overflow;
     root.style.overflow = 'hidden';
-    const behind = [...document.querySelectorAll<HTMLElement>('.cfg, .nav-shell, footer, .skip')];
+    const behind = [...document.querySelectorAll<HTMLElement>('.cfg, .nav-shell, footer, .skip, .pv-sheet')].filter(el => !el.inert);
     behind.forEach(el => { el.inert = true; });
-    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>('input')?.focus());
+    requestAnimationFrame(() => (search ? ref.current?.querySelector<HTMLElement>('input') : ref.current)?.focus());
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { onClose(); return; }
       if (e.key !== 'Tab' || !ref.current) return;
-      const items = [...ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])')];
+      const items = [...ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])')];
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     addEventListener('keydown', onKey);
@@ -210,7 +231,7 @@ function useSheetFocus(ref: React.RefObject<HTMLDivElement | null>, onClose: () 
       removeEventListener('keydown', onKey);
       before?.focus({ preventScroll: true });
     };
-  }, [ref, onClose]);
+  }, [ref, onClose, search]);
 }
 
 /** The image XRDB picks on its own for this title and surface, read off a fresh render. */
@@ -235,8 +256,9 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
   onClose: () => void; onUse: (pick: ArtworkPick) => Promise<void>; onClear: (pick: ArtworkPick) => Promise<void>;
 }) {
   const t = useT();
+  const languageName = useLanguageName();
   const ref = useRef<HTMLDivElement>(null);
-  useSheetFocus(ref, onClose);
+  useSheetFocus(ref, onClose, !initial);
   const [title, setTitle] = useState<PickerTarget | null>(initial ?? null);
   const [art, setArt] = useState<TitleArtwork | null>(null);
   const [failed, setFailed] = useState(false);
@@ -371,11 +393,11 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
                   <span className="select boxed pk-lang" data-field="artworkLanguageFilter">
                     <select aria-label={t('Language')} value={lang} onChange={e => setLanguage(e.target.value)}>
                       {own !== '' && languages.some(l => l.id === own) && (
-                        <option value={MINE}>{t('{language} and No Text ({n})', { language: languageName(own, t), n: countIn(MINE) })}</option>
+                        <option value={MINE}>{t('{language} and No Text ({n})', { language: languageName(own), n: countIn(MINE) })}</option>
                       )}
                       <option value={ALL_LANGUAGES}>{t('All Languages ({n})', { n: onSurface.length })}</option>
                       {languages.map(l => (
-                        <option key={l.id} value={l.id}>{`${languageName(l.id === NO_TEXT ? '' : l.id, t)} (${l.n})`}</option>
+                        <option key={l.id} value={l.id}>{`${languageName(l.id === NO_TEXT ? '' : l.id)} (${l.n})`}</option>
                       ))}
                     </select>
                     <Icon name="i-chev" />
@@ -394,12 +416,12 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
                         <li key={c.url}>
                           <button type="button" className={`pk-it${on ? ' sel' : ''}`} aria-pressed={on}
                             onClick={() => setSelected(c.url)}
-                            aria-label={[SOURCE_LABEL[c.source], !languageUnknown(c) && languageName(c.language, t), choiceMeta(c, t), isAuto && t('Automatic')].filter(Boolean).join(', ')}>
+                            aria-label={[SOURCE_LABEL[c.source], !languageUnknown(c) && languageName(c.language), choiceMeta(c, t), isAuto && t('Automatic')].filter(Boolean).join(', ')}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={c.thumb || c.url} alt="" loading="lazy" decoding="async" />
                             <span className="src">{SOURCE_LABEL[c.source]}</span>
                             {on ? <span className="tick"><Icon name="i-check" /></span> : isAuto && <span className="auto">{t('Automatic')}</span>}
-                            <span className="cap">{!languageUnknown(c) && <>{languageName(c.language, t)}<br /></>}{choiceMeta(c, t)}</span>
+                            <span className="cap">{!languageUnknown(c) && <>{languageName(c.language)}<br /></>}{choiceMeta(c, t)}</span>
                           </button>
                         </li>
                       );
@@ -408,6 +430,7 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
                 )}
 
               <div className="pk-foot">
+                <Toast s={s} />
                 {existing && (
                   <button type="button" className="btn btn-tint" disabled={busy}
                     onClick={async () => { setBusy(true); await onClear(existing); setBusy(false); }}>
@@ -421,6 +444,7 @@ function PickerSheet({ s, initial, initialSurface, picks, onClose, onUse, onClea
               </div>
             </>
           )}
+          {!art && <Toast s={s} />}
         </div>
       </div>
     </>
@@ -432,6 +456,7 @@ const SURFACE_LABEL: Record<Surface, string> = { poster: 'Poster', backdrop: 'Ba
 /** The Chosen Artwork card in the Artwork section. */
 export function ChosenArtworkCard({ goToProfile }: { goToProfile: () => void }) {
   const t = useT();
+  const languageName = useLanguageName();
   const { enabled, locked, picks, loading, open, remove } = useArtworkPicks();
   const [filter, setFilter] = useState('');
   const shown = filter
@@ -478,7 +503,7 @@ export function ChosenArtworkCard({ goToProfile }: { goToProfile: () => void }) 
                         <img src={p.thumb || p.url} alt="" loading="lazy" className={p.surface === 'poster' ? undefined : 'wide'} />
                         <div>
                           <b>{p.title || p.tmdbId}</b>
-                          <small>{t(SURFACE_LABEL[p.surface])} · {SOURCE_LABEL[p.source]}{!languageUnknown(p) && ` · ${languageName(p.language ?? '', t)}`}</small>
+                          <small>{t(SURFACE_LABEL[p.surface])} · {SOURCE_LABEL[p.source]}{!languageUnknown(p) && ` · ${languageName(p.language ?? '')}`}</small>
                         </div>
                         <div className="pin-acts">
                           <button type="button" className="btn btn-tint"

@@ -11,10 +11,11 @@ import { useProfile } from '../profile-panel';
 import { EditContext, OnOff } from './controls';
 import { DockMenu } from './dock-menu';
 import { Icon } from './icons';
+import { Toast } from './toast';
 import { KEY_SECTIONS } from './option-map';
 import { Preview } from './preview';
 import { SectionSkeleton } from './section-skeleton';
-import { ArtworkPicksProvider } from './artwork-picker';
+import { ArtworkPicksProvider, useArtworkPicks } from './artwork-picker';
 import { ArtworkSection } from './section-artwork';
 import { BadgesSection } from './section-badges';
 import { InstallSection } from './section-install';
@@ -64,23 +65,10 @@ function changedCount(cur: ConfigState, base: ConfigState): number {
   return (Object.keys(cur) as (keyof ConfigState)[]).filter(k => !sameConfigValue(cur[k], base[k])).length;
 }
 
-function Toast({ s }: { s: ConfiguratorState }) {
-  const t = useT();
-  if (!s.notice) return null;
-  const { type, message } = s.notice;
-  const undo = type === 'info' && s.canUndo;
-  return (
-    <div className={`toast notice ${type === 'error' ? 'down' : 'info'}`} role={type === 'error' ? 'alert' : 'status'} data-field="notice">
-      <span className="ico"><Icon name={type === 'error' ? 'i-warn' : 'i-check'} /></span>
-      <div>
-        <p>{message}</p>
-        <div className="acts">
-          {undo && <button type="button" onClick={s.undo} data-field="action:noticeUndo"><Icon name="i-undo" />{t('Undo')}</button>}
-          <button type="button" onClick={() => s.setNotice(null)}>{t('Dismiss')}</button>
-        </div>
-      </div>
-    </div>
-  );
+/** The notice, unless a sheet covers this spot. The sheet on top shows it instead. */
+function UncoveredToast({ s, covered = false }: { s: ConfiguratorState; covered?: boolean }) {
+  const { picking } = useArtworkPicks();
+  return covered || picking ? null : <Toast s={s} />;
 }
 
 export function ConfiguratorV4() {
@@ -155,6 +143,7 @@ export function ConfiguratorV4() {
     const behind = [...document.querySelectorAll<HTMLElement>('.cfg, .nav-shell, footer, .skip')];
     behind.forEach(el => { el.inert = true; });
     const onKey = (e: KeyboardEvent) => {
+      if (sheetRef.current?.inert) return; // The artwork picker is open on top.
       if (e.key === 'Escape') { setSheetOpen(false); return; }
       if (e.key !== 'Tab' || !sheetRef.current) return;
       const items = [...sheetRef.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])')];
@@ -323,7 +312,7 @@ export function ConfiguratorV4() {
             </div>
 
             <div className={`dock-shell${settled ? ' settled' : ''}`}>
-              <Toast s={s} />
+              <UncoveredToast s={s} covered={narrow && sheetOpen} />
               <div className={`dock glass${dockAction ? ' has-action' : ''}`}>
                 <button ref={thumbRef} type="button" className={`dock-thumb${pending ? ' is-pending' : ''}`} data-field="action:backToPreview"
                   aria-label={t('Show the preview')} aria-haspopup="dialog" aria-expanded={sheetOpen}
@@ -365,6 +354,7 @@ export function ConfiguratorV4() {
               </div>
               <div className="sheet-body">
                 <Preview s={s} inSheet onOpenInstall={() => goTo('install')} revertAll={pr.handleRevert} canRevertAll={pr.canRevert} />
+                <UncoveredToast s={s} />
               </div>
             </div>
           </>

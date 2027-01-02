@@ -227,6 +227,8 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .toast { margin: 0; animation: sheet-in var(--dur-reveal) var(--ease-out); box-shadow: var(--shadow-card); background: var(--glass-solid); }
 .toast p { margin-top: 0 !important; color: var(--ink); }
 .toast .acts { margin-top: var(--s2); }
+.pv-sheet .toast { position: sticky; bottom: var(--s3); z-index: 1; margin-top: var(--s3); }
+.pk-foot .toast { flex-basis: 100%; margin-inline: 0; }
 .reveal { animation: sec-in var(--dur-reveal) var(--ease-out); }
 
 /* ── Preview column ─────────────────────────────────────────────────── */
@@ -507,5 +509,5 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .pk-it .auto { top: 30px; left: 6px; background: rgb(255 255 255 / .88); color: #000; }
 .pk-it .tick { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; animation: sheet-in var(--dur-fade) var(--ease-out); }
 .pk-it .tick svg { width: 14px; height: 14px; }
-.pk-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; padding: var(--s4) 0 var(--s1); margin-top: var(--s4); background: var(--surface); }
+.pk-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; padding: var(--s4) 4px var(--s1); margin: var(--s4) -4px 0; background: var(--surface); }
 @media (prefers-reduced-motion: reduce) { .pk-it, .pin-row, .pk-it .tick { transition: none; animation: none; } .pk-it:hover { transform: none; } }

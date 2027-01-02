@@ -166,3 +166,61 @@ test('saved choices that did not load are never overwritten', async ({ page }) =
   await expect(page.getByText('Your artwork choices have not loaded yet')).toBeVisible();
   expect(saves).toHaveLength(0);
 });
+
+/** True when the message is drawn on top, inside the screen and not switched off. */
+const messageOnTop = (page: Page) => page.evaluate(() => {
+  const all = [...document.querySelectorAll('[data-field="notice"]')];
+  if (all.length !== 1 || all[0].closest('[inert]')) return false;
+  const r = all[0].getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return r.top >= 0 && r.bottom <= innerHeight && !!hit && all[0].contains(hit);
+});
+
+for (const [name, size] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1280, height: 900 }]] as const) {
+  test(`a failed save says so on top of the picker on a ${name}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, () => ({ status: 200, picks: [] }));
+    let down = true;
+    await page.route(new RegExp(`/profile/${ID}/artwork-picks$`), route => down
+      ? route.fulfill({ status: 503, body: 'The server is busy' })
+      : route.fulfill({ json: { artworkPicks: [], versionToken: 't4' } }));
+    if (name === 'phone') await page.getByRole('button', { name: 'Show the preview' }).click();
+    await chooseFirst(page);
+    const notice = page.locator('[data-field="notice"]');
+    await expect(notice).toContainText('The Matrix (1999): The server is busy');
+    await expect.poll(() => messageOnTop(page)).toBe(true);
+    down = false;
+    await page.locator('[data-field="action:useArtwork"]').click();
+    await expect(page.locator('[data-field="artworkPicker"]')).toHaveCount(0);
+    await expect(notice).toContainText('now uses the poster you chose');
+    await expect.poll(() => messageOnTop(page)).toBe(true);
+  });
+}
+
+test('Escape closes the picker and leaves the preview sheet under it open', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, () => ({ status: 200, picks: [] }));
+  await page.getByRole('button', { name: 'Show the preview' }).click();
+  await page.locator('[data-field="action:artworkForTitle"]').first().click();
+  const picker = page.locator('[data-field="artworkPicker"]');
+  await expect(picker.locator('.pk-it').first()).toBeVisible();
+  await expect(picker).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Preview' })).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector<HTMLElement>('.cfg')?.inert)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Preview' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.querySelector<HTMLElement>('.cfg')?.inert)).toBe(false);
+});
+
+test('languages outside the poster list are shown by name', async ({ page }) => {
+  await open(page, () => ({ status: 200, picks: [] }));
+  await page.route(/\/api\/artwork-choices/, route => route.fulfill({ json: {
+    ...CHOICES, choices: ['en', 'hr', 'cz', 'cs'].map(language => ({ ...CHOICES.choices[0], language, url: `https://image.tmdb.org/t/p/original/${language}.jpg` })),
+  } }));
+  await page.locator('[data-field="action:artworkForTitle"]').first().click();
+  const options = page.locator('[data-field="artworkLanguageFilter"] option');
+  await expect(options.filter({ hasText: 'Croatian (1)' })).toHaveCount(1);
+  await expect(options.filter({ hasText: 'Czech (2)' })).toHaveCount(1);
+});
