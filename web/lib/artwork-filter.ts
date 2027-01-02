@@ -9,7 +9,7 @@ export const ALL_LANGUAGES = '*all';
 /** The filter id for textless art. */
 export const NO_TEXT = '*none';
 
-const SAME_LANGUAGE: Record<string, string> = { nb: 'no', nn: 'no', iw: 'he', in: 'id', cn: 'zh' };
+const SAME_LANGUAGE: Record<string, string> = { nb: 'no', nn: 'no', iw: 'he', in: 'id', cn: 'zh', cz: 'cs', ua: 'uk' };
 
 /** "pt" for pt-BR; codes that name one language in two ways become one. */
 export function baseLanguage(code: string | undefined): string {

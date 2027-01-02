@@ -13,6 +13,8 @@ test('regional and duplicate codes count as one language', () => {
   assert.equal(baseLanguage('pt-BR'), 'pt');
   assert.equal(baseLanguage('nb'), 'no');
   assert.equal(baseLanguage('cn'), 'zh');
+  assert.equal(baseLanguage('cz'), 'cs');
+  assert.equal(baseLanguage('ua'), 'uk');
   assert.equal(baseLanguage('xx'), '');
   assert.equal(baseLanguage(undefined), '');
 });

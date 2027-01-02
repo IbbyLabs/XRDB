@@ -201,10 +201,29 @@ func (f *Fanart) fetchRaw(ctx context.Context, base, id string) (map[string]json
 	return raw, nil
 }
 
+// fanartLang is an image's language code. Fanart.tv writes Czech as "cz" and
+// Ukrainian as "ua".
+type fanartLang string
+
+func (l *fanartLang) UnmarshalJSON(data []byte) error {
+	var code string
+	if err := json.Unmarshal(data, &code); err != nil {
+		return err
+	}
+	switch code {
+	case "cz":
+		code = "cs"
+	case "ua":
+		code = "uk"
+	}
+	*l = fanartLang(code)
+	return nil
+}
+
 type fanartImage struct {
-	URL  string `json:"url"`
-	Lang string `json:"lang"`
-	ID   string `json:"id"`
+	URL  string     `json:"url"`
+	Lang fanartLang `json:"lang"`
+	ID   string     `json:"id"`
 }
 
 // bestFanartURL picks the best URL from the given image type keys.
@@ -235,7 +254,7 @@ func fanartURLIsLang(raw map[string]json.RawMessage, url, lang string, keys ...s
 		}
 		for _, img := range images {
 			if img.URL == url {
-				return img.Lang == lang
+				return string(img.Lang) == lang
 			}
 		}
 	}
@@ -265,7 +284,7 @@ func pickFanartURL(raw map[string]json.RawMessage, lang string, skip int, keys .
 			}
 		}
 		if lang != "" {
-			collect(func(img fanartImage) bool { return img.Lang == lang })
+			collect(func(img fanartImage) bool { return string(img.Lang) == lang })
 		}
 		collect(func(img fanartImage) bool { return img.Lang == "en" })
 		collect(func(img fanartImage) bool { return true })

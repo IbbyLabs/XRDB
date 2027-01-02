@@ -287,3 +287,18 @@ func TestFanartKeepsRecordWhenNoIDResolved(t *testing.T) {
 		t.Fatalf("FetchArtwork: %v", err)
 	}
 }
+
+func TestFanartMatchesCzechAndUkrainian(t *testing.T) {
+	const posters = `{"movieposter":[
+		{"url":"en.jpg","lang":"en"},{"url":"cz.jpg","lang":"cz"},
+		{"url":"ua.jpg","lang":"ua"},{"url":"none.jpg","lang":null}]}`
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(posters), &raw); err != nil {
+		t.Fatal(err)
+	}
+	for lang, want := range map[string]string{"cs": "cz.jpg", "uk": "ua.jpg", "en": "en.jpg", "sk": "en.jpg"} {
+		if got := bestFanartURL(raw, lang, "movieposter"); got != want {
+			t.Errorf("language %q picked %q, want %q", lang, got, want)
+		}
+	}
+}

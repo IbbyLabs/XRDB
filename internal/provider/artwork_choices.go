@@ -133,9 +133,9 @@ func TMDBImageAt(raw, surface, size string) string {
 }
 
 type fanartListImage struct {
-	URL   string `json:"url"`
-	Lang  string `json:"lang"`
-	Likes string `json:"likes"`
+	URL   string     `json:"url"`
+	Lang  fanartLang `json:"lang"`
+	Likes string     `json:"likes"`
 }
 
 // ListArtwork returns every image Fanart.tv holds for a title. A movie is
@@ -171,7 +171,7 @@ func (f *Fanart) ListArtwork(ctx context.Context, kind, id string) ([]ArtworkCho
 				if img.URL == "" {
 					continue
 				}
-				lang := img.Lang
+				lang := string(img.Lang)
 				if lang == "00" {
 					lang = ""
 				}
