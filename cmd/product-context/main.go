@@ -10,6 +10,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -98,12 +99,11 @@ func main() {
 
 	doc = keepTimestampIfUnchanged(*out, doc)
 
-	encoded, err := json.MarshalIndent(doc, "", "  ")
+	encoded, err := encode(doc)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "product-context:", err)
 		os.Exit(1)
 	}
-	encoded = append(encoded, '\n')
 	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, "product-context:", err)
 		os.Exit(1)
@@ -113,6 +113,18 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Printf("wrote %s (%s, %d sections)\n", *out, *version, len(doc.Sections))
+}
+
+// encode leaves <, > and & unescaped, as release-please does when it stamps the version.
+func encode(doc artifact) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(doc); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 // readProse turns the curated markdown into sections. The first section doubles

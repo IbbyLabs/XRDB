@@ -255,3 +255,16 @@ func TestTheArtifactCarriesTheFieldReleasePleaseUpdates(t *testing.T) {
 		t.Error("xrdbTag missing; the release-please extra-files updater would fail")
 	}
 }
+
+func TestTheArtifactIsWrittenWithoutHTMLEscaping(t *testing.T) {
+	got, err := encode(artifact{IntroLines: []string{"XRDB_TTL_<SOURCE> & more"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "XRDB_TTL_<SOURCE> & more") {
+		t.Errorf("escaped output: %s", got)
+	}
+	if !strings.HasSuffix(string(got), "}\n") {
+		t.Error("the artifact must end with one newline")
+	}
+}
