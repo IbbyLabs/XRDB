@@ -2,6 +2,18 @@
 
 All notable changes to XRDB are documented here.
 
+## [4.3.1](https://github.com/IbbyLabs/XRDB/compare/v4.3.0...v4.3.1) (2027-01-02)
+
+
+### Fixed
+
+* **artwork:** show save messages on top of the picker ([9ce0de1](https://github.com/IbbyLabs/XRDB/commit/9ce0de12ab41a51dc8b9d3b3dcff5dc6e429ec57))
+* **fanart:** match Czech and Ukrainian artwork to its language ([35ae829](https://github.com/IbbyLabs/XRDB/commit/35ae8290528316d28aa4adf605a3af0b75c1d87a))
+* **product-context:** write the summary the way release-please does ([08009bd](https://github.com/IbbyLabs/XRDB/commit/08009bd398eecf365f209fa9e1afddfb488d5ccc))
+* **ratings:** count slow titles on people's own keys separately ([367f254](https://github.com/IbbyLabs/XRDB/commit/367f254ed501d05329b130679bed072083f3cc48))
+* **trakt:** keep a link changed while another server was editing it ([de5481d](https://github.com/IbbyLabs/XRDB/commit/de5481dfaf2155b1fce08ec6d5548ccb8064a2c3))
+* **watched:** draw the bar when MDBList has a paused title (FR-222) ([6e7343e](https://github.com/IbbyLabs/XRDB/commit/6e7343e24e5c3d6b14fdb5eca2a8746153b9b177))
+
 ## [4.3.0](https://github.com/IbbyLabs/XRDB/compare/v4.2.1...v4.3.0) (2027-01-02)
 
 
