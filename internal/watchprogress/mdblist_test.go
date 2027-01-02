@@ -49,15 +49,19 @@ func (f *fakeMDBList) serve(w http.ResponseWriter, r *http.Request) {
 	case "/sync/last_activities  ":
 		body = f.activity
 	case "/sync/playback  ":
-		body = `[{"type":"movie","progress":42.7,"paused_at":"2026-11-20T10:00:00Z","movie":{"ids":{"imdbid":"tt0000042","tmdbid":42}}},
-			{"type":"episode","progress":50,"paused_at":"2026-11-20T10:00:00Z","show":{"ids":{"imdbid":"tt0000200"}},"episode":{"season":1,"number":2}}]`
+		body = `[{"id":1,"progress":"42.70","progress_at_update":"42.70","runtime":148,"paused_at":"2026-11-20T10:00:00.000Z","type":"movie",
+				"movie":{"title":"A","year":2010,"ids":{"imdb":"tt0000042","tmdb":42,"trakt":1,"mdblist":"8n"}},"episode":null,"show":null,"tvdb":null},
+			{"id":2,"progress":"50.00","paused_at":"2026-11-20T10:00:00.000Z","type":"episode","movie":null,
+				"episode":{"season":1,"number":2,"ids":{"tmdb":1}},"show":{"ids":{"imdb":"tt0000200"}}},
+			{"type":"movie","progress":33,"paused_at":"2026-11-20T10:00:00Z","movie":{"ids":{"imdbid":"tt0000043","tmdbid":43}}},
+			{"type":"movie","progress":null,"paused_at":null,"movie":{"ids":{"imdb":"tt0000044"}}}]`
 	case "/sync/watched movie ":
 		body = `{"movies":[{"last_watched_at":"2026-10-01T10:00:00Z","movie":{"ids":{"imdb":"tt0000100","tmdb":"100"}}}],"pagination":{"next_cursor":"p2"}}`
 	case "/sync/watched movie p2":
 		body = `{"movies":[{"last_watched_at":null,"movie":{"ids":{"imdb":null,"tmdb":101}}}],"pagination":{"next_cursor":null}}`
 	case "/sync/watched show ":
 		body = `{"shows":[{"last_watched_at":"2026-10-01T10:00:00Z","show":{"ids":{"imdb":"tt0000200","tmdb":200,"tvdb":2000},"total_aired_episodes":8,"watched_episodes":2}},
-			{"last_watched_at":"2026-10-01T10:00:00Z","total_aired_episodes":10,"watched_episodes":10,"show":{"ids":{"imdb":"tt0000201"}}},
+			{"last_watched_at":"2026-10-01T10:00:00Z","total_aired_episodes":"10","watched_episodes":"10","show":{"ids":{"imdb":"tt0000201"}}},
 			{"last_watched_at":"2026-10-01T10:00:00Z","show":{"ids":{"imdb":"tt0000202"},"total_aired_episodes":null,"watched_episodes":null}}],"pagination":{}}`
 	default:
 		http.NotFound(w, r)
@@ -83,7 +87,7 @@ func TestMDBListGivesMoviesAndSeries(t *testing.T) {
 		id, ct string
 		want   int
 	}{
-		{"tt0000042", "movie", 42}, {"tmdb:movie:42", "", 42}, {"tt0000100", "movie", 100}, {"tmdb:100", "movie", 100},
+		{"tt0000042", "movie", 42}, {"tmdb:movie:42", "", 42}, {"tt0000043", "movie", 33}, {"tt0000044", "movie", 0}, {"tt0000100", "movie", 100}, {"tmdb:100", "movie", 100},
 		{"tmdb:movie:101", "", 100}, {"tt0000200", "series", 25}, {"tvdb:2000", "", 25}, {"tt0000201", "series", 100},
 		{"tt0000202", "series", 0}, {"tt0000999", "", 0},
 	} {

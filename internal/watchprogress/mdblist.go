@@ -39,7 +39,7 @@ func (c *MDBListClient) base() string {
 	return defaultMDBListBase
 }
 
-// looseInt reads an id sent as a number, a string or null.
+// looseInt reads an id or a count sent as a number, a string or null.
 type looseInt int
 
 func (n *looseInt) UnmarshalJSON(b []byte) error {
@@ -48,6 +48,19 @@ func (n *looseInt) UnmarshalJSON(b []byte) error {
 		v = 0
 	}
 	*n = looseInt(v)
+	return nil
+}
+
+// loosePercent reads a percent sent as a number, a string or null. MDBList
+// sends playback progress as "45.00".
+type loosePercent float64
+
+func (p *loosePercent) UnmarshalJSON(b []byte) error {
+	v, err := strconv.ParseFloat(strings.Trim(string(b), `"`), 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		v = 0
+	}
+	*p = loosePercent(v)
 	return nil
 }
 
@@ -86,8 +99,8 @@ func (i mdblistIDs) ids() titleIDs {
 
 type mdblistTitle struct {
 	IDs     mdblistIDs `json:"ids"`
-	Aired   int        `json:"total_aired_episodes"`
-	Watched int        `json:"watched_episodes"`
+	Aired   looseInt   `json:"total_aired_episodes"`
+	Watched looseInt   `json:"watched_episodes"`
 }
 
 type mdblistRow struct {
@@ -95,8 +108,8 @@ type mdblistRow struct {
 	Movie         *mdblistTitle `json:"movie"`
 	Show          *mdblistTitle `json:"show"`
 	// The counts are also read off the row itself.
-	Aired   int `json:"total_aired_episodes"`
-	Watched int `json:"watched_episodes"`
+	Aired   looseInt `json:"total_aired_episodes"`
+	Watched looseInt `json:"watched_episodes"`
 }
 
 type mdblistPage struct {
@@ -129,7 +142,7 @@ func (c *MDBListClient) Activity(ctx context.Context, key string) (string, error
 // Movies reads the owner's paused and watched movies.
 func (c *MDBListClient) Movies(ctx context.Context, key string) (titles, int, error) {
 	var playback []struct {
-		Progress float64       `json:"progress"`
+		Progress loosePercent  `json:"progress"`
 		PausedAt looseTime     `json:"paused_at"`
 		Type     string        `json:"type"`
 		Movie    *mdblistTitle `json:"movie"`
@@ -150,7 +163,7 @@ func (c *MDBListClient) Movies(ctx context.Context, key string) (titles, int, er
 	}
 	for _, p := range playback {
 		if p.Type == "movie" && p.Movie != nil {
-			b.add(p.Movie.IDs.ids(), int(math.Floor(p.Progress)), p.PausedAt.Time)
+			b.add(p.Movie.IDs.ids(), int(math.Floor(float64(p.Progress))), p.PausedAt.Time)
 		}
 	}
 	return b.t, b.count, nil
@@ -168,7 +181,7 @@ func (c *MDBListClient) Shows(ctx context.Context, key string) (titles, int, err
 			if aired == 0 {
 				aired, watched = r.Aired, r.Watched
 			}
-			b.add(r.Show.IDs.ids(), seriesPercent(watched, aired), r.LastWatchedAt.Time)
+			b.add(r.Show.IDs.ids(), seriesPercent(int(watched), int(aired)), r.LastWatchedAt.Time)
 		}
 	})
 	if err != nil {
