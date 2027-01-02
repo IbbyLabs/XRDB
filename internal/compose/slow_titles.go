@@ -23,6 +23,10 @@ const (
 	// slowTitleMax bounds the titles redrawn early in a day, and so the extra
 	// renders. Further ones keep the normal lifetime.
 	slowTitleMax = 2000
+	// slowTitleOwnedMax bounds the titles drawn with people's own keys, apart
+	// from the shared ones, and slowTitleOwnerMax each key's part of it.
+	slowTitleOwnedMax = 2000
+	slowTitleOwnerMax = 100
 	// slowTitleMinKeep floors the remainder a second render of a title is given.
 	slowTitleMinKeep = time.Minute
 
@@ -32,6 +36,13 @@ const (
 	// slowTitleReasksPerDay caps the extra requests, across every source.
 	slowTitleReasksPerDay = 200
 )
+
+// slowKey names a title on a source. owner is the tag of a person's own key, ""
+// on the server's.
+type slowKey struct {
+	owner string
+	title string
+}
 
 type slowTitle struct {
 	tries int
@@ -43,20 +54,22 @@ type slowTitle struct {
 // missing one badge is redrawn soon a few times and then left alone.
 type slowTitles struct {
 	mu      sync.Mutex
-	entries map[string]*slowTitle
-	now     func() time.Time
-	// saidFull is when the list was last reported full.
-	saidFull time.Time
+	entries map[slowKey]*slowTitle
+	// held counts the entries of each owner.
+	held map[string]int
+	now  func() time.Time
+	// saidFull is when each limit was last reported reached.
+	saidFull map[string]time.Time
 }
 
 func newSlowTitles() *slowTitles {
-	return &slowTitles{entries: map[string]*slowTitle{}, now: time.Now}
+	return &slowTitles{entries: map[slowKey]*slowTitle{}, held: map[string]int{}, now: time.Now, saidFull: map[string]time.Time{}}
 }
 
 // note records no answer for key. keep is how long the render may be kept, zero
 // for the normal lifetime, and try is the attempt this began, zero for a render
 // inside one already begun.
-func (s *slowTitles) note(key string) (keep time.Duration, try int) {
+func (s *slowTitles) note(key slowKey) (keep time.Duration, try int) {
 	if s == nil {
 		return 0, 0
 	}
@@ -65,23 +78,24 @@ func (s *slowTitles) note(key string) (keep time.Duration, try int) {
 	now := s.now()
 	e := s.entries[key]
 	if e != nil && now.Sub(e.first) >= slowTitleMemory {
-		delete(s.entries, key)
+		s.removeLocked(key)
 		e = nil
 	}
 	if e == nil {
-		if len(s.entries) >= slowTitleMax {
+		if whose, _ := s.fullLocked(key.owner); whose != "" {
 			s.sweepLocked(now)
 		}
-		if len(s.entries) >= slowTitleMax {
-			if now.Sub(s.saidFull) >= slowTitleMemory {
-				s.saidFull = now
+		if whose, limit := s.fullLocked(key.owner); whose != "" {
+			if now.Sub(s.saidFull[whose]) >= slowTitleMemory {
+				s.saidFull[whose] = now
 				slog.Default().Warn("Too many slow titles today, so further pictures missing a badge keep their normal lifetime",
-					"cause", "slow_title", "titles", len(s.entries), "limit", slowTitleMax)
+					"cause", "slow_title", "whose", whose, "limit", limit)
 			}
 			return 0, 0
 		}
 		e = &slowTitle{first: now}
 		s.entries[key] = e
+		s.held[key.owner]++
 	}
 	if left := e.until.Sub(now); left > 0 {
 		return max(left, slowTitleMinKeep), 0
@@ -96,19 +110,43 @@ func (s *slowTitles) note(key string) (keep time.Duration, try int) {
 }
 
 // answered forgets key once its source answers for it.
-func (s *slowTitles) answered(key string) {
+func (s *slowTitles) answered(key slowKey) {
 	if s == nil {
 		return
 	}
 	s.mu.Lock()
-	delete(s.entries, key)
+	s.removeLocked(key)
 	s.mu.Unlock()
+}
+
+func (s *slowTitles) removeLocked(key slowKey) {
+	if s.entries[key] == nil {
+		return
+	}
+	delete(s.entries, key)
+	if s.held[key.owner]--; s.held[key.owner] == 0 {
+		delete(s.held, key.owner)
+	}
+}
+
+// fullLocked names the limit that leaves no room for another title of owner's,
+// or "" when there is room.
+func (s *slowTitles) fullLocked(owner string) (whose string, limit int) {
+	switch shared := s.held[""]; {
+	case owner == "" && shared >= slowTitleMax:
+		return "shared", slowTitleMax
+	case owner != "" && s.held[owner] >= slowTitleOwnerMax:
+		return "one_owner", slowTitleOwnerMax
+	case owner != "" && len(s.entries)-shared >= slowTitleOwnedMax:
+		return "all_owners", slowTitleOwnedMax
+	}
+	return "", 0
 }
 
 func (s *slowTitles) sweepLocked(now time.Time) {
 	for k, e := range s.entries {
 		if now.Sub(e.first) >= slowTitleMemory {
-			delete(s.entries, k)
+			s.removeLocked(k)
 		}
 	}
 }
@@ -161,12 +199,11 @@ func (p *Pipeline) noteSlowTitle(ctx context.Context, prov provider.Provider, re
 }
 
 // slowTitleKey keeps each owner's own key apart from the others and the shared one.
-func slowTitleKey(ctx context.Context, prov provider.Provider, req Request) string {
-	key := ratingsKey(prov.Name(), req.ContentType, ratingsCacheID(ctx, prov, req.MediaID))
-	if tag := provider.OwnerKeyTag(ctx, prov.Name()); tag != "" {
-		return tag + "|" + key
+func slowTitleKey(ctx context.Context, prov provider.Provider, req Request) slowKey {
+	return slowKey{
+		owner: provider.OwnerKeyTag(ctx, prov.Name()),
+		title: ratingsKey(prov.Name(), req.ContentType, ratingsCacheID(ctx, prov, req.MediaID)),
 	}
-	return key
 }
 
 // isReask reports whether err is a background fetch finding a title still slow.

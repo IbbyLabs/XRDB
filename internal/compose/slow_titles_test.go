@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"io"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -24,40 +25,40 @@ func newClockedSlowTitles() (*slowTitles, *time.Time) {
 func TestASlowTitleIsRedrawnAFewTimesThenKeptAsNormal(t *testing.T) {
 	s, now := newClockedSlowTitles()
 	for i, want := range slowTitleKeeps {
-		keep, try := s.note("omdb|movie|tt1")
+		keep, try := s.note(slowKey{title: "omdb|movie|tt1"})
 		if keep != want || try != i+1 {
 			t.Fatalf("try %d: keep = %s, try = %d, want %s, %d", i+1, keep, try, want, i+1)
 		}
 		*now = now.Add(want)
 	}
-	if keep, try := s.note("omdb|movie|tt1"); keep != 0 || try != 0 {
+	if keep, try := s.note(slowKey{title: "omdb|movie|tt1"}); keep != 0 || try != 0 {
 		t.Errorf("after the last try keep = %s, try = %d, want the normal lifetime", keep, try)
 	}
 	*now = now.Add(slowTitleMemory)
-	if keep, _ := s.note("omdb|movie|tt1"); keep != slowTitleKeeps[0] {
+	if keep, _ := s.note(slowKey{title: "omdb|movie|tt1"}); keep != slowTitleKeeps[0] {
 		t.Errorf("a day later keep = %s, want %s", keep, slowTitleKeeps[0])
 	}
 }
 
 func TestRendersOfOneSlowTitleShareATry(t *testing.T) {
 	s, now := newClockedSlowTitles()
-	s.note("k")
+	s.note(slowKey{title: "k"})
 	*now = now.Add(2 * time.Minute)
-	if keep, try := s.note("k"); keep != 3*time.Minute || try != 0 {
+	if keep, try := s.note(slowKey{title: "k"}); keep != 3*time.Minute || try != 0 {
 		t.Errorf("second render: keep = %s, try = %d, want 3m0s, 0", keep, try)
 	}
 	*now = now.Add(2*time.Minute + 59*time.Second)
-	if keep, _ := s.note("k"); keep != slowTitleMinKeep {
+	if keep, _ := s.note(slowKey{title: "k"}); keep != slowTitleMinKeep {
 		t.Errorf("render at the end of a try: keep = %s, want %s", keep, slowTitleMinKeep)
 	}
 }
 
 func TestAnAnswerForgetsTheTries(t *testing.T) {
 	s, now := newClockedSlowTitles()
-	s.note("k")
+	s.note(slowKey{title: "k"})
 	*now = now.Add(time.Hour)
-	s.answered("k")
-	if keep, try := s.note("k"); keep != slowTitleKeeps[0] || try != 1 {
+	s.answered(slowKey{title: "k"})
+	if keep, try := s.note(slowKey{title: "k"}); keep != slowTitleKeeps[0] || try != 1 {
 		t.Errorf("keep = %s, try = %d, want a fresh first try", keep, try)
 	}
 }
@@ -65,13 +66,13 @@ func TestAnAnswerForgetsTheTries(t *testing.T) {
 func TestTooManySlowTitlesKeepTheNormalLifetime(t *testing.T) {
 	s, now := newClockedSlowTitles()
 	for i := range slowTitleMax {
-		s.note(fmt.Sprint(i))
+		s.note(slowKey{title: fmt.Sprint(i)})
 	}
-	if keep, _ := s.note("one more"); keep != 0 {
+	if keep, _ := s.note(slowKey{title: "one more"}); keep != 0 {
 		t.Errorf("keep = %s, want the normal lifetime once the list is full", keep)
 	}
 	*now = now.Add(slowTitleMemory)
-	if keep, _ := s.note("one more"); keep != slowTitleKeeps[0] {
+	if keep, _ := s.note(slowKey{title: "one more"}); keep != slowTitleKeeps[0] {
 		t.Errorf("keep = %s, want room again after a day", keep)
 	}
 }
@@ -320,5 +321,70 @@ func TestAMissingAwardsBadgeCountsAsMissing(t *testing.T) {
 		if got := res.FreshFor > 0; got != awards {
 			t.Errorf("awards wanted = %v: FreshFor = %s", awards, res.FreshFor)
 		}
+	}
+}
+
+func TestPeoplesOwnKeysNeverUseUpTheSharedList(t *testing.T) {
+	s, now := newClockedSlowTitles()
+	room := func(owner, title string) bool {
+		keep, _ := s.note(slowKey{owner: owner, title: title})
+		return keep != 0
+	}
+	for i := range slowTitleOwnerMax {
+		if !room("one", fmt.Sprint(i)) {
+			t.Fatalf("no room for title %d of one person", i)
+		}
+	}
+	if room("one", "one more") {
+		t.Error("one person went past their own part")
+	}
+	if !room("two", "tt1") {
+		t.Error("one person's titles left no room for another's")
+	}
+	s.answered(slowKey{owner: "one", title: "0"})
+	if !room("one", "one more") {
+		t.Error("an answered title did not give its place back")
+	}
+	for i := 0; len(s.entries) < slowTitleOwnedMax; i++ {
+		room(fmt.Sprint("owner ", i/slowTitleOwnerMax), fmt.Sprint(i))
+	}
+	if room("newcomer", "tt1") {
+		t.Error("people's own keys went past their shared limit")
+	}
+	for i := range slowTitleMax {
+		if !room("", fmt.Sprint(i)) {
+			t.Fatalf("people's own keys left no room for shared title %d", i)
+		}
+	}
+	*now = now.Add(slowTitleMemory)
+	if !room("newcomer", "tt1") || len(s.held) != 1 {
+		t.Errorf("a day later %d owners are still counted, want 1", len(s.held))
+	}
+}
+
+// deadOwnerEndpoint is a person's own rating address that hangs up on every call.
+type deadOwnerEndpoint struct{}
+
+func (deadOwnerEndpoint) Name() string            { return provider.KeyCustomRating }
+func (deadOwnerEndpoint) RatingSources() []string { return []string{"custom"} }
+func (deadOwnerEndpoint) Fetch(context.Context, string, string) (*provider.MediaMeta, error) {
+	return nil, fmt.Errorf("custom rating endpoint a.example: %w", io.EOF)
+}
+
+func TestOnePersonsDeadEndpointLeavesOthersPicturesRedrawnSoon(t *testing.T) {
+	p, _ := slowPipeline(t, &slowSource{name: "imdb"})
+	p.providers.Register(deadOwnerEndpoint{})
+	owner := provider.WithKeys(context.Background(), map[string]string{provider.KeyCustomRating: "https://a.example/r?id={imdb}"})
+	cfg := imageconfig.Default()
+	cfg.Ratings = []string{"custom"}
+	for i := range slowTitleMax {
+		ctx, _ := withFaultRetry(owner)
+		p.collectRatingsWithProviders(ctx, Request{MediaType: "poster", ContentType: "movie", MediaID: fmt.Sprintf("tt%07d", i+100), Config: cfg}, &provider.MediaMeta{Title: "T"})
+	}
+	if n := len(p.slow.entries); n != slowTitleOwnerMax {
+		t.Errorf("one person holds %d titles, want %d", n, slowTitleOwnerMax)
+	}
+	if res := renderSlow(t, p, provider.WithCallerClass(context.Background(), provider.CallerInteractive)); res.FreshFor == 0 {
+		t.Error("another person's slow title kept the normal lifetime")
 	}
 }
